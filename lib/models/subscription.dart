@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_colors.dart';
@@ -46,7 +47,57 @@ class Subscription {
     this.cancellationUrl,
     this.notes,
     this.logoUrl,
+    this.createdBy = '',
+    this.createdAt,
   });
+
+  // Missing or wrong fields fall back to safe defaults.
+  factory Subscription.fromMap(String id, Map<String, dynamic> map) {
+    return Subscription(
+      id: id,
+      name: map['name'] as String? ?? '',
+      type: EntryType.values.asNameMap()[map['type']] ?? EntryType.freeTrial,
+      category: SubscriptionCategory.values.asNameMap()[map['category']] ??
+          SubscriptionCategory.entertainment,
+      startDate: _toDate(map['startDate']),
+      endDate: _toDate(map['endDate']),
+      price: (map['price'] as num?)?.toDouble() ?? 0,
+      currency: map['currency'] as String? ?? r'$',
+      billingPeriod: BillingPeriod.values.asNameMap()[map['billingPeriod']] ??
+          BillingPeriod.monthly,
+      reminderDaysBefore: (map['reminderDaysBefore'] as num?)?.toInt() ?? 3,
+      status: EntryStatus.values.asNameMap()[map['status']] ?? EntryStatus.active,
+      cancellationUrl: map['cancellationUrl'] as String?,
+      notes: map['notes'] as String?,
+      logoUrl: map['logoUrl'] as String?,
+      createdBy: map['createdBy'] as String? ?? '',
+      createdAt: map['createdAt'] is Timestamp
+          ? (map['createdAt'] as Timestamp).toDate()
+          : null,
+    );
+  }
+
+  // createdBy and createdAt are added by the service when a doc is created.
+  Map<String, dynamic> toMap() {
+    return {
+      'name': name,
+      'type': type.name,
+      'category': category.name,
+      'startDate': Timestamp.fromDate(startDate),
+      'endDate': Timestamp.fromDate(endDate),
+      'price': price,
+      'currency': currency,
+      'billingPeriod': billingPeriod.name,
+      'reminderDaysBefore': reminderDaysBefore,
+      'status': status.name,
+      'cancellationUrl': cancellationUrl,
+      'notes': notes,
+      'logoUrl': logoUrl,
+    };
+  }
+
+  static DateTime _toDate(Object? value) =>
+      value is Timestamp ? value.toDate() : DateTime.now();
 
   final String id;
   final String name;
@@ -62,6 +113,8 @@ class Subscription {
   final String? cancellationUrl;
   final String? notes;
   final String? logoUrl;
+  final String createdBy;
+  final DateTime? createdAt;
 
   int daysLeft([DateTime? today]) {
     final now = today ?? DateTime.now();
@@ -110,6 +163,8 @@ class Subscription {
       cancellationUrl: cancellationUrl ?? this.cancellationUrl,
       notes: notes ?? this.notes,
       logoUrl: logoUrl ?? this.logoUrl,
+      createdBy: createdBy,
+      createdAt: createdAt,
     );
   }
 }
