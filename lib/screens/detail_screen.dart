@@ -79,9 +79,29 @@ class DetailScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     // Home opens this screen with the entry's id as the argument.
     final id = ModalRoute.of(context)!.settings.arguments as String;
-    // watch: this screen rebuilds whenever the entry changes in Firestore.
-    final entry = context.watch<SubscriptionProvider>().byId(id);
-    if (entry == null) return const Scaffold();
+        // watch: this screen rebuilds whenever the entry changes in Firestore.
+    final provider = context.watch<SubscriptionProvider>();
+    // Loading: the list has not arrived from Firestore yet.
+    if (provider.isLoading) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    final entry = provider.byId(id);
+    // Missing (or a loading error): for example deleted on another device.
+    if (entry == null) {
+      return Scaffold(
+        appBar: AppBar(),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.screenPadding),
+            child: Text(
+              provider.error ?? 'This entry no longer exists.',
+              style: AppTextStyles.body,
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ),
+      );
+    }
 
     return Scaffold(
       bottomNavigationBar: _DetailActions(
