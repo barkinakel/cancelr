@@ -1,7 +1,8 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
-import '../data/sample_data.dart';
 import '../models/subscription.dart';
+import '../providers/subscription_provider.dart';
 import '../routes/app_routes.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
@@ -10,35 +11,36 @@ import '../widgets/app_button.dart';
 import '../widgets/confirm_dialog.dart';
 import '../widgets/service_logo.dart';
 
-class DetailScreen extends StatefulWidget {
+// Owner: Onat
+// Reads one entry from SubscriptionProvider and writes changes through it.
+// The provider listens to Firestore, so Home, Summary and History update by themselves.
+class DetailScreen extends StatelessWidget {
   const DetailScreen({super.key});
 
-  @override
-  State<DetailScreen> createState() => _DetailScreenState();
-}
-
-class _DetailScreenState extends State<DetailScreen> {
-  Future<void> _openEdit(String id) async {
-    await Navigator.pushNamed(context, AppRoutes.edit, arguments: id);
-    if (!mounted) return;
-    setState(() {});
+  // "I cancelled it": the entry moves to History.
+  void _markCancelled(BuildContext context, Subscription entry) {
+    final provider = context.read<SubscriptionProvider>();
+    _closeAndSave(
+      context,
+      () => provider.markCancelled(entry.id),
+      '${entry.name} moved to History',
+    );
   }
 
-  void _markCancelled(Subscription entry) {
-    SampleData.markCancelled(entry.id);
-    _closeWithMessage('${entry.name} moved to History');
-  }
-
-  void _keep(Subscription entry) {
-    SampleData.update(entry.copyWith(
+  // "Keep it": it becomes a subscription, and a passed date rolls over
+  // to the next billing date.
+  void _keep(BuildContext context, Subscription entry) {
+    final provider = context.read<SubscriptionProvider>();
+    final kept = entry.copyWith(
       status: EntryStatus.kept,
       type: EntryType.subscription,
       endDate: _nextBillingDate(entry),
-    ));
-    _closeWithMessage('Keeping ${entry.name}');
+    );
+    _closeAndSave(context, () => provider.update(kept), 'Keeping ${entry.name}');
   }
 
-  Future<void> _delete(Subscription entry) async {
+  Future<void> _delete(BuildContext context, Subscription entry) async {
+    final provider = context.read<SubscriptionProvider>();
     final confirmed = await showConfirmDialog(
       context,
       title: 'Delete ${entry.name}?',
@@ -46,31 +48,47 @@ class _DetailScreenState extends State<DetailScreen> {
       confirmLabel: 'Delete',
       destructive: true,
     );
-    
-    if (!confirmed || !mounted) return;
-    SampleData.remove(entry.id);
-    _closeWithMessage('${entry.name} deleted');
+    // The screen may have closed while the dialog was open.
+    if (!confirmed || !context.mounted) return;
+    _closeAndSave(context, () => provider.remove(entry.id), '${entry.name} deleted');
   }
 
-  void _closeWithMessage(String message) {
+  // Closes Detail right away, then waits for Firestore.
+  // The lists change at once from Firestore's local copy; the message
+  // shows when the server confirms, or an error message if the write fails.
+  Future<void> _closeAndSave(
+    BuildContext context,
+    Future<void> Function() save,
+    String doneMessage,
+  ) async {
     final messenger = ScaffoldMessenger.of(context);
     Navigator.pop(context);
-    messenger.showSnackBar(SnackBar(content: Text(message)));
+    try {
+      await save();
+      messenger.showSnackBar(SnackBar(content: Text(doneMessage)));
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Could not save the change. Check your connection and try again.'),
+        ),
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-   
+    // Home opens this screen with the entry's id as the argument.
     final id = ModalRoute.of(context)!.settings.arguments as String;
-    final entry = SampleData.byId(id);
-    if (entry == null) return const Scaffold(); 
+    // watch: this screen rebuilds whenever the entry changes in Firestore.
+    final entry = context.watch<SubscriptionProvider>().byId(id);
+    if (entry == null) return const Scaffold();
 
     return Scaffold(
       bottomNavigationBar: _DetailActions(
         isCancelled: entry.status == EntryStatus.cancelled,
-        onCancelled: () => _markCancelled(entry),
-        onKeep: () => _keep(entry),
-        onDelete: () => _delete(entry),
+        onCancelled: () => _markCancelled(context, entry),
+        onKeep: () => _keep(context, entry),
+        onDelete: () => _delete(context, entry),
       ),
       body: SingleChildScrollView(
         child: Column(
@@ -79,7 +97,8 @@ class _DetailScreenState extends State<DetailScreen> {
             _DetailHeader(
               entry: entry,
               onBack: () => Navigator.pop(context),
-              onEdit: () => _openEdit(id),
+              // No refresh needed after Edit: the provider updates this screen.
+              onEdit: () => Navigator.pushNamed(context, AppRoutes.edit, arguments: id),
             ),
             Padding(
               padding: const EdgeInsets.all(AppSpacing.screenPadding),
