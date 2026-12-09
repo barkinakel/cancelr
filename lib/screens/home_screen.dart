@@ -1,7 +1,10 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-import '../data/sample_data.dart';
 import '../models/subscription.dart';
+import '../providers/subscription_provider.dart';
 import '../routes/app_routes.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
@@ -22,15 +25,41 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  static const _filterKey = 'home_filter';
+
   SubscriptionCategory? _filter;
   String? _openId;
 
-  Future<void> _openDetail(Subscription s) async {
-    await Navigator.pushNamed(context, AppRoutes.detail, arguments: s.id);
-    setState(() {});
+  @override
+  void initState() {
+    super.initState();
+    _loadFilter();
+  }
+
+  Future<void> _loadFilter() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getString(_filterKey);
+    if (!mounted) return;
+    setState(() => _filter = SubscriptionCategory.values.asNameMap()[saved]);
+  }
+
+  Future<void> _setFilter(SubscriptionCategory? category) async {
+    setState(() => _filter = category);
+    final prefs = await SharedPreferences.getInstance();
+    if (category == null) {
+      await prefs.remove(_filterKey);
+    } else {
+      await prefs.setString(_filterKey, category.name);
+    }
+  }
+
+  void _openDetail(Subscription s) {
+    Navigator.pushNamed(context, AppRoutes.detail, arguments: s.id);
   }
 
   Future<void> _remove(Subscription s) async {
+    final provider = context.read<SubscriptionProvider>();
+    final messenger = ScaffoldMessenger.of(context);
     final ok = await showConfirmDialog(
       context,
       title: 'Delete ${s.name}?',
@@ -38,12 +67,34 @@ class _HomeScreenState extends State<HomeScreen> {
       confirmLabel: 'Delete',
       destructive: true,
     );
-    if (ok) setState(() => SampleData.remove(s.id));
+    if (!ok) return;
+
+    try {
+      await provider.remove(s.id);
+      messenger.showSnackBar(SnackBar(content: Text('${s.name} deleted')));
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Could not delete. Try again.')),
+      );
+    }
+  }
+
+  Future<void> _addSamples() async {
+    final provider = context.read<SubscriptionProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await provider.addSampleEntries();
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Could not add sample entries.')),
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final entries = SampleData.upcoming
+    final provider = context.watch<SubscriptionProvider>();
+    final entries = provider.upcoming
         .where((s) => _filter == null || s.category == _filter)
         .toList();
 
@@ -52,10 +103,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (entries.any((s) => s.id == _openId)) openId = _openId;
 
     return Scaffold(
-      bottomNavigationBar: AppBottomNav(
-        current: NavTab.home,
-        onAdded: () => setState(() {}),
-      ),
+      bottomNavigationBar: const AppBottomNav(current: NavTab.home),
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -63,70 +111,83 @@ class _HomeScreenState extends State<HomeScreen> {
             _Header(
               onProfile: () => Navigator.pushNamed(context, AppRoutes.settings),
             ),
-            CategoryFilterRow(
-              selected: _filter,
-              onChanged: (c) => setState(() => _filter = c),
-            ),
+            CategoryFilterRow(selected: _filter, onChanged: _setFilter),
             const SizedBox(height: AppSpacing.m),
-            Expanded(
-              child: entries.isEmpty
-                  ? _EmptyState(
-                      filtered: _filter != null,
-                      onAdd: () async {
-                        await Navigator.pushNamed(context, AppRoutes.add);
-                        setState(() {});
-                      },
-                    )
-                  : ListView.builder(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppSpacing.screenPadding,
-                        0,
-                        AppSpacing.screenPadding,
-                        AppSpacing.l,
-                      ),
-                      itemCount: entries.length,
-                      itemBuilder: (context, index) {
-                        final s = entries[index];
-                        if (s.id == openId) {
-                          return FrontCard(
-                            entry: s,
-                            onDetails: () => _openDetail(s),
-                            onRemove: () => _remove(s),
-                          );
-                        }
-                        final isLast = index == entries.length - 1;
-                        // A band takes 75% of its height, so the next card covers the rest.
-                        return Align(
-                          alignment: Alignment.topCenter,
-                          heightFactor: isLast ? 1 : 0.75,
-                          child: BandCard(
-                            entry: s,
-                            onTap: () => setState(() => _openId = s.id),
-                            onRemove: () => _remove(s),
-                          ),
-                        );
-                      },
-                    ),
-            ),
+            Expanded(child: _buildBody(provider, entries, openId)),
           ],
         ),
       ),
     );
   }
+
+  Widget _buildBody(
+    SubscriptionProvider provider,
+    List<Subscription> entries,
+    String? openId,
+  ) {
+    if (provider.isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (provider.error != null) {
+      return _ErrorState(message: provider.error!, onRetry: provider.retry);
+    }
+    if (entries.isEmpty) {
+      return _EmptyState(
+        filtered: _filter != null,
+        onAdd: () => Navigator.pushNamed(context, AppRoutes.add),
+        onAddSamples: kDebugMode && _filter == null ? _addSamples : null,
+      );
+    }
+
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.screenPadding,
+        0,
+        AppSpacing.screenPadding,
+        AppSpacing.l,
+      ),
+      itemCount: entries.length,
+      itemBuilder: (context, index) {
+        final s = entries[index];
+        if (s.id == openId) {
+          return FrontCard(
+            entry: s,
+            onDetails: () => _openDetail(s),
+            onRemove: () => _remove(s),
+          );
+        }
+        final isLast = index == entries.length - 1;
+        // A band takes 75% of its height, so the next card covers the rest.
+        return Align(
+          alignment: Alignment.topCenter,
+          heightFactor: isLast ? 1 : 0.75,
+          child: BandCard(
+            entry: s,
+            onTap: () => setState(() => _openId = s.id),
+            onRemove: () => _remove(s),
+          ),
+        );
+      },
+    );
+  }
 }
 
 class _EmptyState extends StatelessWidget {
-  const _EmptyState({required this.filtered, required this.onAdd});
+  const _EmptyState({
+    required this.filtered,
+    required this.onAdd,
+    this.onAddSamples,
+  });
 
   final bool filtered;
   final VoidCallback onAdd;
+  final VoidCallback? onAddSamples;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    return SingleChildScrollView(
       padding: const EdgeInsets.all(AppSpacing.xxl),
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
         children: [
           const Icon(
             Icons.inbox_outlined,
@@ -147,6 +208,41 @@ class _EmptyState extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.l),
           AppButton(label: 'Add a trial', onPressed: onAdd),
+          if (onAddSamples != null)
+            AppButton(
+              label: 'Add sample entries',
+              style: AppButtonStyle.link,
+              onPressed: onAddSamples,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ErrorState extends StatelessWidget {
+  const _ErrorState({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(AppSpacing.xxl),
+      child: Column(
+        children: [
+          const Icon(Icons.cloud_off, size: 56, color: AppColors.textSecondary),
+          const SizedBox(height: AppSpacing.m),
+          Text(
+            'Something went wrong',
+            style: AppTextStyles.title,
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(message, style: AppTextStyles.label, textAlign: TextAlign.center),
+          const SizedBox(height: AppSpacing.l),
+          AppButton(label: 'Try again', onPressed: onRetry),
         ],
       ),
     );

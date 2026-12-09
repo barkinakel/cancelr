@@ -13,15 +13,31 @@ void main() {
     UserSettings.reset();
   });
 
-  testWidgets('app starts on Login and reaches Home', (tester) async {
+  // Home needs Firebase, so widget tests stop at the Login screen.
+  testWidgets('app starts on Login', (tester) async {
     await tester.pumpWidget(const CancelrApp());
     expect(find.text('CANCELR'), findsOneWidget);
+    expect(find.text('Log in'), findsOneWidget);
+  });
 
-    await tester.enterText(find.byType(TextFormField).at(0), 'boran@email.com');
-    await tester.enterText(find.byType(TextFormField).at(1), 'secret1');
-    await tester.tap(find.text('Log in'));
-    await tester.pumpAndSettle();
-    expect(find.text('CANCELR'), findsOneWidget);
+  test('subscription survives toMap and fromMap', () {
+    final original = SampleData.byId('netflix')!;
+    final copy = Subscription.fromMap(original.id, original.toMap());
+
+    expect(copy.name, original.name);
+    expect(copy.type, original.type);
+    expect(copy.category, original.category);
+    expect(copy.price, original.price);
+    expect(copy.endDate, original.endDate);
+  });
+
+  test('fromMap uses defaults for missing fields', () {
+    final entry = Subscription.fromMap('x', {});
+
+    expect(entry.name, '');
+    expect(entry.type, EntryType.freeTrial);
+    expect(entry.status, EntryStatus.active);
+    expect(entry.price, 0);
   });
 
   testWidgets('login shows inline errors for empty fields', (tester) async {

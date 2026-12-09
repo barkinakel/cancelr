@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
+import '../data/sample_data.dart';
 import '../models/subscription.dart';
 import '../services/subscription_service.dart';
 
@@ -109,6 +110,13 @@ class SubscriptionProvider extends ChangeNotifier {
 
   Future<void> markKept(String id) =>
       _signedInService.setStatus(id, EntryStatus.kept);
+
+  // Debug helper: fills an empty account with the Step 2 sample entries.
+  Future<void> addSampleEntries() async {
+    for (final entry in buildSampleSubscriptions()) {
+      await _signedInService.add(entry);
+    }
+  }
 
   @override
   void dispose() {
