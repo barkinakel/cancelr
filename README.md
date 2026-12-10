@@ -30,7 +30,13 @@ flutter run
 
 Run the tests with `flutter test`.
 
-Step 2.2 uses placeholder data; login and sign-up are UI only. Firebase is added in Step 3.
+### Firebase
+
+The app uses Firebase Authentication and Cloud Firestore (project `cancelr-def34`). The config files `lib/firebase_options.dart` and `android/app/google-services.json` are already in the repo, so no extra setup is needed to run the app.
+
+- Each user's entries are stored in `users/{uid}/subscriptions`.
+- Firestore security rules only let a signed-in user read and write their own `users/{uid}` data.
+- If you change Firebase settings, regenerate the config with `flutterfire configure`.
 
 ## Project structure
 
@@ -38,8 +44,10 @@ Step 2.2 uses placeholder data; login and sign-up are UI only. Firebase is added
 lib/
   main.dart, app.dart   app entry point, theme and routes
   theme/                colors, text styles and spacing shared by all screens
-  models/               Subscription model
-  data/                 sample data shared by the screens
+  models/               Subscription model with fromMap / toMap for Firestore
+  services/             Firestore and Firebase Auth access
+  providers/            ChangeNotifier providers that hold app state
+  data/                 sample entries for testing
   routes/               route names for every screen
   widgets/              reusable widgets (buttons, text fields, filter row, logo, bottom bar, dialogs)
   screens/              one file per screen
@@ -62,4 +70,6 @@ assets/
 ## Tech Stack
 
 - Flutter (Dart)
-- Firebase
+- Firebase Authentication and Cloud Firestore
+- Provider for state management
+- Shared Preferences for local settings
