@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
-import '../data/user_settings.dart';
+import '../providers/auth_provider.dart';
 import '../routes/app_routes.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_text_styles.dart';
@@ -9,7 +10,7 @@ import '../widgets/app_button.dart';
 import '../widgets/app_text_field.dart';
 
 // Owner: Boran
-// Login is UI only in Step 2.2: any valid email and password opens Home.
+// Logs in with Firebase. On success AuthGate shows Home by itself.
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -21,6 +22,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  bool _isSubmitting = false;
 
   @override
   void dispose() {
@@ -29,10 +31,23 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _logIn() {
-    if (_formKey.currentState!.validate()) {
-      UserSettings.email = _emailController.text.trim();
-      Navigator.pushReplacementNamed(context, AppRoutes.home);
+  Future<void> _logIn() async {
+    if (!_formKey.currentState!.validate()) {
+      return;
+    }
+
+    setState(() => _isSubmitting = true);
+    final error = await context.read<AuthProvider>().signIn(
+          _emailController.text.trim(),
+          _passwordController.text,
+        );
+
+    // After a successful login this screen is replaced, so check first.
+    if (!mounted) return;
+    setState(() => _isSubmitting = false);
+
+    if (error != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
     }
   }
 
@@ -94,7 +109,10 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ),
                   const SizedBox(height: AppSpacing.l),
-                  AppButton(label: 'Log in', onPressed: _logIn),
+                  AppButton(
+                    label: _isSubmitting ? 'Logging in...' : 'Log in',
+                    onPressed: _isSubmitting ? null : _logIn,
+                  ),
                   const SizedBox(height: AppSpacing.m),
                   Center(
                     child: AppButton(
