@@ -1,7 +1,8 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import '../data/user_settings.dart';
-import '../routes/app_routes.dart';
+import '../providers/auth_provider.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_text_styles.dart';
@@ -9,7 +10,7 @@ import '../widgets/app_button.dart';
 import '../widgets/confirm_dialog.dart';
 
 // Owner: Boran
-// Values are kept in UserSettings until Firebase is added in Step 3.
+// Profile comes from Firebase Auth; settings are saved with SharedPreferences.
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
 
@@ -28,7 +29,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
 
     if (!confirmed || !mounted) return;
-    Navigator.pushNamedAndRemoveUntil(context, AppRoutes.login, (_) => false);
+    await context.read<AuthProvider>().signOut();
+
+    // AuthGate (the first route) now shows Login. Removing every other
+    // screen means the back button cannot open Home again.
+    if (!mounted) return;
+    Navigator.popUntil(context, (route) => route.isFirst);
   }
 
   Widget _reminderOption(int days) {
@@ -39,12 +45,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
         setState(() {
           UserSettings.defaultReminderDays = days;
         });
+        UserSettings.saveDefaultReminderDays(days);
       },
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final auth = context.watch<AuthProvider>();
+
     return Scaffold(
       appBar: AppBar(),
       body: SafeArea(
@@ -53,7 +62,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           children: [
             Text('SETTINGS', style: AppTextStyles.screenTitle),
             const SizedBox(height: AppSpacing.xl),
-            _ProfileCard(name: UserSettings.name, email: UserSettings.email),
+            _ProfileCard(name: auth.displayName, email: auth.email),
             const SizedBox(height: AppSpacing.xl),
             Text('Default reminder', style: AppTextStyles.title),
             const SizedBox(height: AppSpacing.xs),
@@ -97,6 +106,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     setState(() {
                       UserSettings.notificationsOn = value;
                     });
+                    UserSettings.saveNotificationsOn(value);
                   },
                 ),
               ],
