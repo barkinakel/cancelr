@@ -1,7 +1,8 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
-import '../data/sample_data.dart';
 import '../models/subscription.dart';
+import '../providers/subscription_provider.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_text_styles.dart';
@@ -13,7 +14,8 @@ class AddScreen extends StatelessWidget {
 
   // After a valid save: adds the card, shows the "Saved" message, then goes back to Home.
   Future<void> _save(BuildContext context, Subscription entry) async {
-    SampleData.add(entry);
+    await context.read<SubscriptionProvider>().add(entry);
+    if (!context.mounted) return;
 
     final days = entry.reminderDaysBefore;
     await showDialog<void>(
