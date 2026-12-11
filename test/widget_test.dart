@@ -1,9 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:cancelr/app.dart';
 import 'package:cancelr/data/sample_data.dart';
 import 'package:cancelr/data/user_settings.dart';
 import 'package:cancelr/models/subscription.dart';
+import 'package:cancelr/screens/login_screen.dart';
+import 'package:cancelr/services/auth_service.dart';
 import 'package:cancelr/utils/validation_utils.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -13,11 +14,29 @@ void main() {
     UserSettings.reset();
   });
 
-  // Home needs Firebase, so widget tests stop at the Login screen.
-  testWidgets('app starts on Login', (tester) async {
-    await tester.pumpWidget(const CancelrApp());
+  // Firebase is not available in widget tests, so the Login screen is
+  // tested on its own. Validation runs before any Firebase call.
+  testWidgets('login shows the form', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: LoginScreen()));
     expect(find.text('CANCELR'), findsOneWidget);
     expect(find.text('Log in'), findsOneWidget);
+  });
+
+  testWidgets('login shows inline errors for empty fields', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: LoginScreen()));
+
+    await tester.tap(find.text('Log in'));
+    await tester.pump();
+    expect(find.text('Enter your email'), findsOneWidget);
+    expect(find.text('Enter your password'), findsOneWidget);
+  });
+
+  test('auth errors become readable messages', () {
+    expect(AuthService.messageFor('invalid-credential'), 'Wrong email or password.');
+    expect(AuthService.messageFor('email-already-in-use'),
+        'An account already exists for this email.');
+    expect(AuthService.messageFor('something-new'),
+        'Something went wrong. Please try again.');
   });
 
   test('subscription survives toMap and fromMap', () {
@@ -38,16 +57,6 @@ void main() {
     expect(entry.type, EntryType.freeTrial);
     expect(entry.status, EntryStatus.active);
     expect(entry.price, 0);
-  });
-
-  testWidgets('login shows inline errors for empty fields', (tester) async {
-    await tester.pumpWidget(const CancelrApp());
-
-    await tester.tap(find.text('Log in'));
-    await tester.pump();
-    expect(find.text('Enter your email'), findsOneWidget);
-    expect(find.text('Enter your password'), findsOneWidget);
-    expect(find.text('CANCELR'), findsOneWidget);
   });
 
   test('validation utils check email and passwords', () {
