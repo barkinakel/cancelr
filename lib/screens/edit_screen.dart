@@ -39,7 +39,7 @@ class EditScreen extends StatelessWidget {
                   initial: entry,
                   submitLabel: 'Save changes',
                   // After a valid save: updates the card, shows a short message, goes back.
-                  onSubmit: (updated) {
+                  onSubmit: (updated) async {
                     SampleData.update(updated);
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(content: Text('Changes saved')),

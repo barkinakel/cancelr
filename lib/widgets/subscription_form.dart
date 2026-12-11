@@ -21,7 +21,7 @@ class SubscriptionForm extends StatefulWidget {
   // Null when adding a new entry, filled when editing.
   final Subscription? initial;
   final String submitLabel;
-  final void Function(Subscription entry) onSubmit;
+  final Future<void> Function(Subscription entry) onSubmit;
 
   @override
   State<SubscriptionForm> createState() => _SubscriptionFormState();
@@ -30,6 +30,9 @@ class SubscriptionForm extends StatefulWidget {
 class _SubscriptionFormState extends State<SubscriptionForm> {
   final _formKey = GlobalKey<FormState>();
   bool _submitted = false;
+
+  // True while the card is being saved, so Save can't be pressed twice.
+  bool _saving = false;
 
   late final TextEditingController _nameController;
   late final TextEditingController _priceController;
@@ -48,7 +51,7 @@ class _SubscriptionFormState extends State<SubscriptionForm> {
   @override
   void initState() {
     super.initState();
-    // In Add screen it opens empty. In Edit screen the form opens filled with the card's info.
+    // In Edit screen the form opens filled with the card's info. In Add screen it opens empty.
     final initial = widget.initial;
     final today = DateTime.now();
 
@@ -152,7 +155,7 @@ class _SubscriptionFormState extends State<SubscriptionForm> {
   //  submit
 
   // When Save is pressed checks all fields and if there are no errors creates the card.
-  void _submit() {
+  Future<void> _submit() async {
     setState(() => _submitted = true);
     if (!_formKey.currentState!.validate()) return;
 
@@ -176,7 +179,13 @@ class _SubscriptionFormState extends State<SubscriptionForm> {
       logoUrl: widget.initial?.logoUrl,
     );
 
-    widget.onSubmit(entry);
+    // Locks the Save button until saving to Firestore is finished.
+    setState(() => _saving = true);
+    try {
+      await widget.onSubmit(entry);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   // UI
@@ -348,7 +357,11 @@ class _SubscriptionFormState extends State<SubscriptionForm> {
           ),
           const SizedBox(height: AppSpacing.xl),
           // Save button ("Save" in Add, "Save changes" in Edit).
-          AppButton(label: widget.submitLabel, onPressed: _submit),
+          // Shows "Saving..." and can't be pressed while saving.
+          AppButton(
+            label: _saving ? 'Saving...' : widget.submitLabel,
+            onPressed: _saving ? null : _submit,
+          ),
         ],
       ),
     );
