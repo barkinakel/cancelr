@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../screens/add_screen.dart';
+import '../screens/auth_gate.dart';
 import '../screens/detail_screen.dart';
 import '../screens/edit_screen.dart';
 import '../screens/forgot_password_screen.dart';
@@ -15,7 +16,8 @@ import '../screens/summary_screen.dart';
 class AppRoutes {
   AppRoutes._();
 
-  static const String login = '/';
+  static const String root = '/';
+  static const String login = '/login';
   static const String signUp = '/sign-up';
   static const String forgotPassword = '/forgot-password';
   static const String home = '/home';
@@ -27,6 +29,7 @@ class AppRoutes {
   static const String settings = '/settings';
 
   static final Map<String, WidgetBuilder> routes = {
+    root: (context) => const AuthGate(),
     login: (context) => const LoginScreen(),
     signUp: (context) => const SignUpScreen(),
     forgotPassword: (context) => const ForgotPasswordScreen(),
