@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -18,7 +20,22 @@ class AddScreen extends StatelessWidget {
 
     // If saving to Firestore fails, shows an error and stays on the form.
     try {
-      await context.read<SubscriptionProvider>().add(entry);
+      await context
+          .read<SubscriptionProvider>()
+          .add(entry)
+          .timeout(const Duration(seconds: 8));
+    } on TimeoutException {
+      // No connection: Firestore keeps the card on the phone and sends it
+      // when the internet is back, so we don't make the user wait.
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            "You're offline. ${entry.name} will be saved when you're back online.",
+          ),
+        ),
+      );
+      if (context.mounted) Navigator.pop(context);
+      return;
     } catch (e) {
       messenger.showSnackBar(
         const SnackBar(content: Text('Could not save the card. Please try again.')),
