@@ -14,7 +14,17 @@ class AddScreen extends StatelessWidget {
 
   // After a valid save: adds the card, shows the "Saved" message, then goes back to Home.
   Future<void> _save(BuildContext context, Subscription entry) async {
-    await context.read<SubscriptionProvider>().add(entry);
+    final messenger = ScaffoldMessenger.of(context);
+
+    // If saving to Firestore fails, shows an error and stays on the form.
+    try {
+      await context.read<SubscriptionProvider>().add(entry);
+    } catch (e) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Could not save the card. Please try again.')),
+      );
+      return;
+    }
     if (!context.mounted) return;
 
     final days = entry.reminderDaysBefore;
