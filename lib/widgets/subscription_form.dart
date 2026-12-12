@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../data/sample_data.dart';
+
 import '../models/subscription.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
@@ -97,6 +97,8 @@ class _SubscriptionFormState extends State<SubscriptionForm> {
       : price.toStringAsFixed(2);
   double? _parsePrice(String? text) =>
       double.tryParse((text ?? '').trim().replaceAll(',', '.'));
+  // Unique id for a new card, made from the current time.
+  String _newId() => DateTime.now().microsecondsSinceEpoch.toString();
   List<int> get _reminderOptions => {1, 3, 7, _reminderDays}.toList()..sort();
 
   // When a date field is tapped, opens a calendar to pick the date.
@@ -163,7 +165,7 @@ class _SubscriptionFormState extends State<SubscriptionForm> {
     final notes = _notesController.text.trim();
 
     final entry = Subscription(
-      id: widget.initial?.id ?? SampleData.newId(),
+      id: widget.initial?.id ?? _newId(),
       name: _nameController.text.trim(),
       type: _type,
       category: _category,
