@@ -5,6 +5,7 @@ import '../data/sample_data.dart';
 import '../providers/subscription_provider.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_text_styles.dart';
+import '../widgets/app_button.dart';
 import '../widgets/subscription_form.dart';
 
 // Owner: Zeynep
@@ -41,8 +42,28 @@ class EditScreen extends StatelessWidget {
                   padding: EdgeInsets.only(top: AppSpacing.xxl),
                   child: Center(child: CircularProgressIndicator()),
                 )
+              // If loading failed or the card was deleted, explains why and offers a way back.
               else if (entry == null)
-                Text('This entry no longer exists.', style: AppTextStyles.body)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      provider.error ??
+                          'This card no longer exists. It may have been deleted.',
+                      style: AppTextStyles.body,
+                    ),
+                    const SizedBox(height: AppSpacing.l),
+                    if (provider.error != null) ...[
+                      AppButton(label: 'Try again', onPressed: provider.retry),
+                      const SizedBox(height: AppSpacing.s),
+                    ],
+                    AppButton(
+                      label: 'Back',
+                      style: AppButtonStyle.secondary,
+                      onPressed: () => Navigator.pop(context),
+                    ),
+                  ],
+                )
               else
               // Same form as Add, but it opens filled with the card's info.
                 SubscriptionForm(
