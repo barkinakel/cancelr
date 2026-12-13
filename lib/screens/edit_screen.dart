@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import '../data/sample_data.dart';
+import '../providers/subscription_provider.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_text_styles.dart';
 import '../widgets/subscription_form.dart';
@@ -13,7 +15,8 @@ class EditScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     // The id of the card to edit comes from the Detail screen.
     final id = ModalRoute.of(context)!.settings.arguments as String;
-    final entry = SampleData.byId(id);
+    // The card is read from the provider, which keeps the Firestore list.
+    final entry = context.watch<SubscriptionProvider>().byId(id);
 
     return Scaffold(
       body: SafeArea(
