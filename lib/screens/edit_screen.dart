@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -47,7 +49,8 @@ class EditScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      provider.error ?? 'This card no longer exists. It may have been deleted.',
+                      provider.error ??
+                          'This card no longer exists. It may have been deleted.',
                       style: AppTextStyles.body,
                     ),
                     const SizedBox(height: AppSpacing.l),
@@ -63,14 +66,37 @@ class EditScreen extends StatelessWidget {
                   ],
                 )
               else
-                // Same form as Add, but it opens filled with the card's info.
+              // Same form as Add, but it opens filled with the card's info.
                 SubscriptionForm(
                   initial: entry,
                   submitLabel: 'Save changes',
                   // After a valid save: updates the card, shows a short message, goes back.
                   onSubmit: (updated) async {
                     final messenger = ScaffoldMessenger.of(context);
-                    await provider.update(updated);
+                    // If saving fails, shows an error and stays on the form.
+                    try {
+                      await provider
+                          .update(updated)
+                          .timeout(const Duration(seconds: 8));
+                    } on TimeoutException {
+                      // No connection: Firestore keeps the change and sends it later.
+                      messenger.showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            "You're offline. Changes will be saved when you're back online.",
+                          ),
+                        ),
+                      );
+                      if (context.mounted) Navigator.pop(context);
+                      return;
+                    } catch (e) {
+                      messenger.showSnackBar(
+                        const SnackBar(
+                          content: Text('Could not save changes. Please try again.'),
+                        ),
+                      );
+                      return;
+                    }
                     if (!context.mounted) return;
                     messenger.showSnackBar(
                       const SnackBar(content: Text('Changes saved')),
