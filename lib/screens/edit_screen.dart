@@ -16,7 +16,8 @@ class EditScreen extends StatelessWidget {
     // The id of the card to edit comes from the Detail screen.
     final id = ModalRoute.of(context)!.settings.arguments as String;
     // The card is read from the provider, which keeps the Firestore list.
-    final entry = context.watch<SubscriptionProvider>().byId(id);
+    final provider = context.watch<SubscriptionProvider>();
+    final entry = provider.byId(id);
 
     return Scaffold(
       body: SafeArea(
@@ -34,7 +35,13 @@ class EditScreen extends StatelessWidget {
                 onClose: () => Navigator.pop(context),
               ),
               const SizedBox(height: AppSpacing.l),
-              if (entry == null)
+              // While the cards are still loading from Firestore, shows a spinner.
+              if (entry == null && provider.isLoading)
+                const Padding(
+                  padding: EdgeInsets.only(top: AppSpacing.xxl),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else if (entry == null)
                 Text('This entry no longer exists.', style: AppTextStyles.body)
               else
               // Same form as Add, but it opens filled with the card's info.
