@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../data/sample_data.dart';
 import '../providers/subscription_provider.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_text_styles.dart';
@@ -48,8 +47,7 @@ class EditScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      provider.error ??
-                          'This card no longer exists. It may have been deleted.',
+                      provider.error ?? 'This card no longer exists. It may have been deleted.',
                       style: AppTextStyles.body,
                     ),
                     const SizedBox(height: AppSpacing.l),
@@ -65,14 +63,16 @@ class EditScreen extends StatelessWidget {
                   ],
                 )
               else
-              // Same form as Add, but it opens filled with the card's info.
+                // Same form as Add, but it opens filled with the card's info.
                 SubscriptionForm(
                   initial: entry,
                   submitLabel: 'Save changes',
                   // After a valid save: updates the card, shows a short message, goes back.
                   onSubmit: (updated) async {
-                    SampleData.update(updated);
-                    ScaffoldMessenger.of(context).showSnackBar(
+                    final messenger = ScaffoldMessenger.of(context);
+                    await provider.update(updated);
+                    if (!context.mounted) return;
+                    messenger.showSnackBar(
                       const SnackBar(content: Text('Changes saved')),
                     );
                     Navigator.pop(context);
