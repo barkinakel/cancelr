@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-
 import '../models/subscription.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
@@ -14,12 +13,15 @@ class SubscriptionForm extends StatefulWidget {
   const SubscriptionForm({
     super.key,
     this.initial,
+    this.draft,
     required this.submitLabel,
     required this.onSubmit,
   });
 
   // Null when adding a new entry, filled when editing.
   final Subscription? initial;
+  // An unsaved draft from an earlier visit. If given, the form opens with it.
+  final Map<String, dynamic>? draft;
   final String submitLabel;
   final Future<void> Function(Subscription entry) onSubmit;
 
@@ -72,6 +74,10 @@ class _SubscriptionFormState extends State<SubscriptionForm> {
     _linkController =
         TextEditingController(text: initial?.cancellationUrl ?? '');
     _notesController = TextEditingController(text: initial?.notes ?? '');
+
+    // If there is an unsaved draft, the form opens with what was written before.
+    final draft = widget.draft;
+    if (draft != null) _applyDraft(draft);
   }
 
   @override
@@ -100,6 +106,37 @@ class _SubscriptionFormState extends State<SubscriptionForm> {
   // Unique id for a new card, made from the current time.
   String _newId() => DateTime.now().microsecondsSinceEpoch.toString();
   List<int> get _reminderOptions => {1, 3, 7, _reminderDays}.toList()..sort();
+
+  // Fills the form from a saved draft. Missing or wrong values are skipped,
+  // so an old or broken draft can't crash the form.
+  void _applyDraft(Map<String, dynamic> draft) {
+    final name = draft['name'];
+    if (name is String) _nameController.text = name;
+    final price = draft['price'];
+    if (price is String) _priceController.text = price;
+    final link = draft['link'];
+    if (link is String) _linkController.text = link;
+    final notes = draft['notes'];
+    if (notes is String) _notesController.text = notes;
+
+    _category =
+        SubscriptionCategory.values.asNameMap()[draft['category']] ?? _category;
+    _type = EntryType.values.asNameMap()[draft['type']] ?? _type;
+    _billing = BillingPeriod.values.asNameMap()[draft['billing']] ?? _billing;
+    final days = draft['reminderDays'];
+    if (days is int) _reminderDays = days;
+
+    final start = DateTime.tryParse('${draft['startDate']}');
+    if (start != null) {
+      _startDate = start;
+      _startController.text = _formatDate(start);
+    }
+    final end = DateTime.tryParse('${draft['endDate']}');
+    if (end != null) {
+      _endDate = end;
+      _endController.text = _formatDate(end);
+    }
+  }
 
   // When a date field is tapped, opens a calendar to pick the date.
   Future<void> _pickDate({required bool isStart}) async {
