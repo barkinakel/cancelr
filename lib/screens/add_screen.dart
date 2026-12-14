@@ -52,6 +52,7 @@ class _AddScreenState extends State<AddScreen> {
     final messenger = ScaffoldMessenger.of(context);
 
     // If saving to Firestore fails, shows an error and stays on the form.
+    // The draft is kept in that case, so nothing the user wrote is lost.
     try {
       await context
           .read<SubscriptionProvider>()
@@ -60,6 +61,7 @@ class _AddScreenState extends State<AddScreen> {
     } on TimeoutException {
       // No connection: Firestore keeps the card on the phone and sends it
       // when the internet is back, so we don't make the user wait.
+      await _drafts.clear();
       messenger.showSnackBar(
         SnackBar(
           content: Text(
@@ -75,6 +77,9 @@ class _AddScreenState extends State<AddScreen> {
       );
       return;
     }
+
+    // The card is saved, so the draft isn't needed anymore.
+    await _drafts.clear();
     if (!mounted) return;
 
     final days = entry.reminderDaysBefore;
@@ -106,6 +111,12 @@ class _AddScreenState extends State<AddScreen> {
     if (mounted) Navigator.pop(context);
   }
 
+  // The user closed the form on purpose, so the draft is deleted too.
+  Future<void> _close() async {
+    await _drafts.clear();
+    if (mounted) Navigator.pop(context);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -118,7 +129,7 @@ class _AddScreenState extends State<AddScreen> {
               // Title and close (X) button. X goes back without saving.
               FormHeader(
                 title: 'NEW CARD',
-                onClose: () => Navigator.pop(context),
+                onClose: _close,
               ),
               const SizedBox(height: AppSpacing.l),
               // While the draft is being read from the phone, shows a spinner.
