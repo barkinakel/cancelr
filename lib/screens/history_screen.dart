@@ -1,32 +1,29 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
-import '../data/sample_data.dart';
 import '../models/subscription.dart';
+import '../providers/subscription_provider.dart';
 import '../routes/app_routes.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_text_styles.dart';
 import '../utils/money.dart';
+import '../widgets/app_button.dart';
 import '../widgets/confirm_dialog.dart';
 import '../widgets/service_logo.dart';
 
 // Owner: Onat
-class HistoryScreen extends StatefulWidget {
+// Lists the cancelled entries from SubscriptionProvider and deletes through it.
+// The provider listens to Firestore, so the list updates by itself.
+class HistoryScreen extends StatelessWidget {
   const HistoryScreen({super.key});
 
-  @override
-  State<HistoryScreen> createState() => _HistoryScreenState();
-}
+  // × on a card: ask first, then delete the entry from Firestore.
+  Future<void> _remove(BuildContext context, Subscription entry) async {
+    // Taken before any await, so no context is used after the dialog.
+    final provider = context.read<SubscriptionProvider>();
+    final messenger = ScaffoldMessenger.of(context);
 
-class _HistoryScreenState extends State<HistoryScreen> {
-  Future<void> _openDetail(Subscription entry) async {
-    await Navigator.pushNamed(context, AppRoutes.detail, arguments: entry.id);
-    if (!mounted) return;
-    setState(() {}); // Detail can delete the entry, so rebuild the list.
-  }
-
-  // × on a card: ask first, then remove the entry for good.
-  Future<void> _remove(Subscription entry) async {
     final confirmed = await showConfirmDialog(
       context,
       title: 'Remove ${entry.name}?',
@@ -34,47 +31,88 @@ class _HistoryScreenState extends State<HistoryScreen> {
       confirmLabel: 'Remove',
       destructive: true,
     );
-    // The screen may have closed while the dialog was open.
-    if (!confirmed || !mounted) return;
-    setState(() => SampleData.remove(entry.id));
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('${entry.name} removed from history')),
-    );
+    if (!confirmed) return;
+
+    try {
+      await provider.remove(entry.id);
+      messenger.showSnackBar(
+        SnackBar(content: Text('${entry.name} removed from history')),
+      );
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Could not remove it. Check your connection and try again.'),
+        ),
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final cancelled = SampleData.cancelled; // newest first
+    // watch: rebuild whenever the list changes in Firestore.
+    final provider = context.watch<SubscriptionProvider>();
 
     return Scaffold(
       appBar: AppBar(), // shows the back arrow
-      body: SafeArea(
-        child: ListView(
+      body: SafeArea(child: _buildBody(context, provider)),
+    );
+  }
+
+  Widget _buildBody(BuildContext context, SubscriptionProvider provider) {
+    // Loading: the list has not arrived from Firestore yet.
+    if (provider.isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    // Error: loading failed, for example no connection.
+    final error = provider.error;
+    if (error != null) {
+      return Center(
+        child: Padding(
           padding: const EdgeInsets.all(AppSpacing.screenPadding),
-          children: [
-            Text('HISTORY', style: AppTextStyles.screenTitle),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              'You saved ${formatMoney(SampleData.savedTotal)} by cancelling on time',
-              style: AppTextStyles.label,
-            ),
-            const SizedBox(height: AppSpacing.l),
-            if (cancelled.isEmpty)
-              Text(
-                'Nothing cancelled yet. Entries you mark as cancelled on Detail show up here.',
-                style: AppTextStyles.body,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(error, style: AppTextStyles.body, textAlign: TextAlign.center),
+              const SizedBox(height: AppSpacing.l),
+              AppButton(
+                label: 'Try again',
+                style: AppButtonStyle.secondary,
+                onPressed: provider.retry,
               ),
-            for (final entry in cancelled) ...[
-              _HistoryCard(
-                entry: entry,
-                onTap: () => _openDetail(entry),
-                onRemove: () => _remove(entry),
-              ),
-              const SizedBox(height: AppSpacing.s),
             ],
-          ],
+          ),
         ),
-      ),
+      );
+    }
+
+    final cancelled = provider.cancelled; // newest first
+
+    return ListView(
+      padding: const EdgeInsets.all(AppSpacing.screenPadding),
+      children: [
+        Text('HISTORY', style: AppTextStyles.screenTitle),
+        const SizedBox(height: AppSpacing.xs),
+        Text(
+          'You saved ${formatMoney(provider.savedTotal)} by cancelling on time',
+          style: AppTextStyles.label,
+        ),
+        const SizedBox(height: AppSpacing.l),
+        // Empty: nothing cancelled yet.
+        if (cancelled.isEmpty)
+          Text(
+            'Nothing cancelled yet. Entries you mark as cancelled on Detail show up here.',
+            style: AppTextStyles.body,
+          ),
+        for (final entry in cancelled) ...[
+          _HistoryCard(
+            entry: entry,
+            onTap: () => Navigator.pushNamed(context, AppRoutes.detail, arguments: entry.id),
+            onRemove: () => _remove(context, entry),
+          ),
+          const SizedBox(height: AppSpacing.s),
+        ],
+      ],
     );
   }
 }
