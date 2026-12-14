@@ -14,6 +14,7 @@ class SubscriptionForm extends StatefulWidget {
     super.key,
     this.initial,
     this.draft,
+    this.onDraftChanged,
     required this.submitLabel,
     required this.onSubmit,
   });
@@ -22,6 +23,8 @@ class SubscriptionForm extends StatefulWidget {
   final Subscription? initial;
   // An unsaved draft from an earlier visit. If given, the form opens with it.
   final Map<String, dynamic>? draft;
+  // Called with the current form values every time the user changes something.
+  final void Function(Map<String, dynamic> draft)? onDraftChanged;
   final String submitLabel;
   final Future<void> Function(Subscription entry) onSubmit;
 
@@ -138,6 +141,23 @@ class _SubscriptionFormState extends State<SubscriptionForm> {
     }
   }
 
+  // Puts what is written in the form into a simple map, so it can be saved as a draft.
+  Map<String, dynamic> _toDraft() => {
+    'name': _nameController.text,
+    'price': _priceController.text,
+    'link': _linkController.text,
+    'notes': _notesController.text,
+    'category': _category.name,
+    'type': _type.name,
+    'billing': _billing.name,
+    'reminderDays': _reminderDays,
+    'startDate': _startDate.toIso8601String(),
+    'endDate': _endDate.toIso8601String(),
+  };
+
+  // Tells the screen that the form changed, so it can save the draft.
+  void _notifyDraft() => widget.onDraftChanged?.call(_toDraft());
+
   // When a date field is tapped, opens a calendar to pick the date.
   Future<void> _pickDate({required bool isStart}) async {
     final picked = await showDatePicker(
@@ -157,6 +177,7 @@ class _SubscriptionFormState extends State<SubscriptionForm> {
         _endController.text = _formatDate(picked);
       }
     });
+    _notifyDraft();
   }
 
   // validators
@@ -235,6 +256,8 @@ class _SubscriptionFormState extends State<SubscriptionForm> {
       autovalidateMode: _submitted
           ? AutovalidateMode.onUserInteraction
           : AutovalidateMode.disabled,
+      // Every time a text field changes, the draft is updated.
+      onChanged: _notifyDraft,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -249,7 +272,10 @@ class _SubscriptionFormState extends State<SubscriptionForm> {
                     label: category.label,
                     selected: _category == category,
                     selectedColor: category.color,
-                    onTap: () => setState(() => _category = category),
+                    onTap: () {
+                      setState(() => _category = category);
+                      _notifyDraft();
+                    },
                   ),
                 ),
                 if (category != SubscriptionCategory.values.last)
@@ -267,7 +293,10 @@ class _SubscriptionFormState extends State<SubscriptionForm> {
                     label: type.label,
                     selected: _type == type,
                     selectedColor: AppColors.textPrimary,
-                    onTap: () => setState(() => _type = type),
+                    onTap: () {
+                      setState(() => _type = type);
+                      _notifyDraft();
+                    },
                   ),
                 ),
                 if (type != EntryType.values.last)
@@ -340,7 +369,9 @@ class _SubscriptionFormState extends State<SubscriptionForm> {
                         ),
                     ],
                     onChanged: (value) {
-                      if (value != null) setState(() => _billing = value);
+                      if (value == null) return;
+                      setState(() => _billing = value);
+                      _notifyDraft();
                     },
                   ),
                 ),
@@ -370,7 +401,9 @@ class _SubscriptionFormState extends State<SubscriptionForm> {
                         ),
                     ],
                     onChanged: (value) {
-                      if (value != null) setState(() => _reminderDays = value);
+                      if (value == null) return;
+                      setState(() => _reminderDays = value);
+                      _notifyDraft();
                     },
                   ),
                 ),

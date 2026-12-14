@@ -9,7 +9,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_text_styles.dart';
 import '../widgets/subscription_form.dart';
-
+import '../services/draft_service.dart';
 // Owner: Zeynep
 class AddScreen extends StatelessWidget {
   const AddScreen({super.key});
@@ -90,6 +90,8 @@ class AddScreen extends StatelessWidget {
               const SizedBox(height: AppSpacing.l),
               SubscriptionForm(
                 submitLabel: 'Save',
+                // Saves what the user has written so far, so it isn't lost.
+                onDraftChanged: (draft) => DraftService().save(draft),
                 onSubmit: (entry) => _save(context, entry),
               ),
             ],
