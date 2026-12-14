@@ -5,17 +5,50 @@ import 'package:provider/provider.dart';
 
 import '../models/subscription.dart';
 import '../providers/subscription_provider.dart';
+import '../services/draft_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_text_styles.dart';
 import '../widgets/subscription_form.dart';
-import '../services/draft_service.dart';
+
 // Owner: Zeynep
-class AddScreen extends StatelessWidget {
+class AddScreen extends StatefulWidget {
   const AddScreen({super.key});
 
+  @override
+  State<AddScreen> createState() => _AddScreenState();
+}
+
+class _AddScreenState extends State<AddScreen> {
+  final _drafts = DraftService();
+
+  // The unsaved draft from an earlier visit, loaded when the screen opens.
+  Map<String, dynamic>? _draft;
+  bool _loadingDraft = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadDraft();
+  }
+
+  // Loads the saved draft. If there is one, tells the user it was brought back.
+  Future<void> _loadDraft() async {
+    final draft = await _drafts.load();
+    if (!mounted) return;
+    setState(() {
+      _draft = draft;
+      _loadingDraft = false;
+    });
+    if (draft != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Your unsaved card was brought back.')),
+      );
+    }
+  }
+
   // After a valid save: adds the card, shows the "Saved" message, then goes back to Home.
-  Future<void> _save(BuildContext context, Subscription entry) async {
+  Future<void> _save(Subscription entry) async {
     final messenger = ScaffoldMessenger.of(context);
 
     // If saving to Firestore fails, shows an error and stays on the form.
@@ -34,7 +67,7 @@ class AddScreen extends StatelessWidget {
           ),
         ),
       );
-      if (context.mounted) Navigator.pop(context);
+      if (mounted) Navigator.pop(context);
       return;
     } catch (e) {
       messenger.showSnackBar(
@@ -42,7 +75,7 @@ class AddScreen extends StatelessWidget {
       );
       return;
     }
-    if (!context.mounted) return;
+    if (!mounted) return;
 
     final days = entry.reminderDaysBefore;
     await showDialog<void>(
@@ -70,7 +103,7 @@ class AddScreen extends StatelessWidget {
     );
 
     // Back to Home once the dialog is closed.
-    if (context.mounted) Navigator.pop(context);
+    if (mounted) Navigator.pop(context);
   }
 
   @override
@@ -88,12 +121,21 @@ class AddScreen extends StatelessWidget {
                 onClose: () => Navigator.pop(context),
               ),
               const SizedBox(height: AppSpacing.l),
-              SubscriptionForm(
-                submitLabel: 'Save',
-                // Saves what the user has written so far, so it isn't lost.
-                onDraftChanged: (draft) => DraftService().save(draft),
-                onSubmit: (entry) => _save(context, entry),
-              ),
+              // While the draft is being read from the phone, shows a spinner.
+              if (_loadingDraft)
+                const Padding(
+                  padding: EdgeInsets.only(top: AppSpacing.xxl),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else
+                SubscriptionForm(
+                  submitLabel: 'Save',
+                  // Opens with the unsaved draft, if there is one.
+                  draft: _draft,
+                  // Saves what the user has written so far, so it isn't lost.
+                  onDraftChanged: _drafts.save,
+                  onSubmit: _save,
+                ),
             ],
           ),
         ),
