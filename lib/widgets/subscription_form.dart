@@ -306,36 +306,41 @@ class _SubscriptionFormState extends State<SubscriptionForm> {
           ),
           const SizedBox(height: AppSpacing.l),
           // Service name field (required).
+          // The keyboard's Next button goes to the next text field.
           AppTextField(
             label: 'Service name',
             hint: 'Enter a service name',
             controller: _nameController,
             validator: _validateName,
+            textInputAction: TextInputAction.next,
           ),
           const SizedBox(height: AppSpacing.m),
           // Start and end date fields. Tapping opens the calendar.
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: AppTextField(
-                  label: 'Start date',
-                  controller: _startController,
-                  readOnly: true,
-                  onTap: () => _pickDate(isStart: true),
+          // ExcludeFocus makes the Next button skip them, since you can't type in them.
+          ExcludeFocus(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: AppTextField(
+                    label: 'Start date',
+                    controller: _startController,
+                    readOnly: true,
+                    onTap: () => _pickDate(isStart: true),
+                  ),
                 ),
-              ),
-              const SizedBox(width: AppSpacing.m),
-              Expanded(
-                child: AppTextField(
-                  label: 'End date',
-                  controller: _endController,
-                  readOnly: true,
-                  onTap: () => _pickDate(isStart: false),
-                  validator: _validateEndDate,
+                const SizedBox(width: AppSpacing.m),
+                Expanded(
+                  child: AppTextField(
+                    label: 'End date',
+                    controller: _endController,
+                    readOnly: true,
+                    onTap: () => _pickDate(isStart: false),
+                    validator: _validateEndDate,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           const SizedBox(height: AppSpacing.m),
           // Price field and billing period (Monthly / Yearly).
@@ -350,29 +355,33 @@ class _SubscriptionFormState extends State<SubscriptionForm> {
                   keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
                   validator: _validatePrice,
+                  textInputAction: TextInputAction.next,
                 ),
               ),
               const SizedBox(width: AppSpacing.m),
               Expanded(
-                child: _LabeledField(
-                  label: 'Billing',
-                  child: DropdownButtonFormField<BillingPeriod>(
-                    initialValue: _billing,
-                    isExpanded: true,
-                    dropdownColor: AppColors.surface,
-                    style: AppTextStyles.body,
-                    items: [
-                      for (final period in BillingPeriod.values)
-                        DropdownMenuItem(
-                          value: period,
-                          child: Text(period.label),
-                        ),
-                    ],
-                    onChanged: (value) {
-                      if (value == null) return;
-                      setState(() => _billing = value);
-                      _notifyDraft();
-                    },
+                // Skipped by the Next button too, it is opened by tapping.
+                child: ExcludeFocus(
+                  child: _LabeledField(
+                    label: 'Billing',
+                    child: DropdownButtonFormField<BillingPeriod>(
+                      initialValue: _billing,
+                      isExpanded: true,
+                      dropdownColor: AppColors.surface,
+                      style: AppTextStyles.body,
+                      items: [
+                        for (final period in BillingPeriod.values)
+                          DropdownMenuItem(
+                            value: period,
+                            child: Text(period.label),
+                          ),
+                      ],
+                      onChanged: (value) {
+                        if (value == null) return;
+                        setState(() => _billing = value);
+                        _notifyDraft();
+                      },
+                    ),
                   ),
                 ),
               ),
@@ -384,27 +393,30 @@ class _SubscriptionFormState extends State<SubscriptionForm> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: _LabeledField(
-                  label: 'Remind me',
-                  child: DropdownButtonFormField<int>(
-                    initialValue: _reminderDays,
-                    isExpanded: true,
-                    dropdownColor: AppColors.surface,
-                    style: AppTextStyles.body,
-                    items: [
-                      for (final days in _reminderOptions)
-                        DropdownMenuItem(
-                          value: days,
-                          child: Text(
-                            '$days ${days == 1 ? 'day' : 'days'} before',
+                // Skipped by the Next button too, it is opened by tapping.
+                child: ExcludeFocus(
+                  child: _LabeledField(
+                    label: 'Remind me',
+                    child: DropdownButtonFormField<int>(
+                      initialValue: _reminderDays,
+                      isExpanded: true,
+                      dropdownColor: AppColors.surface,
+                      style: AppTextStyles.body,
+                      items: [
+                        for (final days in _reminderOptions)
+                          DropdownMenuItem(
+                            value: days,
+                            child: Text(
+                              '$days ${days == 1 ? 'day' : 'days'} before',
+                            ),
                           ),
-                        ),
-                    ],
-                    onChanged: (value) {
-                      if (value == null) return;
-                      setState(() => _reminderDays = value);
-                      _notifyDraft();
-                    },
+                      ],
+                      onChanged: (value) {
+                        if (value == null) return;
+                        setState(() => _reminderDays = value);
+                        _notifyDraft();
+                      },
+                    ),
                   ),
                 ),
               ),
@@ -416,16 +428,18 @@ class _SubscriptionFormState extends State<SubscriptionForm> {
                   controller: _linkController,
                   keyboardType: TextInputType.url,
                   validator: _validateLink,
+                  textInputAction: TextInputAction.next,
                 ),
               ),
             ],
           ),
           const SizedBox(height: AppSpacing.m),
-          // Optional notes.
+          // Optional notes. It is the last field, so the keyboard shows Done.
           AppTextField(
             label: 'Notes (optional)',
             hint: 'Add a note',
             controller: _notesController,
+            textInputAction: TextInputAction.done,
           ),
           const SizedBox(height: AppSpacing.xl),
           // Save button ("Save" in Add, "Save changes" in Edit).
