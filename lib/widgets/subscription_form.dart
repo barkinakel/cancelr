@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../data/sample_data.dart';
 import '../models/subscription.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
@@ -14,14 +13,20 @@ class SubscriptionForm extends StatefulWidget {
   const SubscriptionForm({
     super.key,
     this.initial,
+    this.draft,
+    this.onDraftChanged,
     required this.submitLabel,
     required this.onSubmit,
   });
 
   // Null when adding a new entry, filled when editing.
   final Subscription? initial;
+  // An unsaved draft from an earlier visit. If given, the form opens with it.
+  final Map<String, dynamic>? draft;
+  // Called with the current form values every time the user changes something.
+  final void Function(Map<String, dynamic> draft)? onDraftChanged;
   final String submitLabel;
-  final void Function(Subscription entry) onSubmit;
+  final Future<void> Function(Subscription entry) onSubmit;
 
   @override
   State<SubscriptionForm> createState() => _SubscriptionFormState();
@@ -30,6 +35,9 @@ class SubscriptionForm extends StatefulWidget {
 class _SubscriptionFormState extends State<SubscriptionForm> {
   final _formKey = GlobalKey<FormState>();
   bool _submitted = false;
+
+  // True while the card is being saved, so Save can't be pressed twice.
+  bool _saving = false;
 
   late final TextEditingController _nameController;
   late final TextEditingController _priceController;
@@ -48,7 +56,7 @@ class _SubscriptionFormState extends State<SubscriptionForm> {
   @override
   void initState() {
     super.initState();
-    // In Add screen it opens empty. In Edit screen the form opens filled with the card's info.
+    // In Edit screen the form opens filled with the card's info. In Add screen it opens empty.
     final initial = widget.initial;
     final today = DateTime.now();
 
@@ -69,6 +77,10 @@ class _SubscriptionFormState extends State<SubscriptionForm> {
     _linkController =
         TextEditingController(text: initial?.cancellationUrl ?? '');
     _notesController = TextEditingController(text: initial?.notes ?? '');
+
+    // If there is an unsaved draft, the form opens with what was written before.
+    final draft = widget.draft;
+    if (draft != null) _applyDraft(draft);
   }
 
   @override
@@ -94,7 +106,57 @@ class _SubscriptionFormState extends State<SubscriptionForm> {
       : price.toStringAsFixed(2);
   double? _parsePrice(String? text) =>
       double.tryParse((text ?? '').trim().replaceAll(',', '.'));
+  // Unique id for a new card, made from the current time.
+  String _newId() => DateTime.now().microsecondsSinceEpoch.toString();
   List<int> get _reminderOptions => {1, 3, 7, _reminderDays}.toList()..sort();
+
+  // Fills the form from a saved draft. Missing or wrong values are skipped,
+  // so an old or broken draft can't crash the form.
+  void _applyDraft(Map<String, dynamic> draft) {
+    final name = draft['name'];
+    if (name is String) _nameController.text = name;
+    final price = draft['price'];
+    if (price is String) _priceController.text = price;
+    final link = draft['link'];
+    if (link is String) _linkController.text = link;
+    final notes = draft['notes'];
+    if (notes is String) _notesController.text = notes;
+
+    _category =
+        SubscriptionCategory.values.asNameMap()[draft['category']] ?? _category;
+    _type = EntryType.values.asNameMap()[draft['type']] ?? _type;
+    _billing = BillingPeriod.values.asNameMap()[draft['billing']] ?? _billing;
+    final days = draft['reminderDays'];
+    if (days is int) _reminderDays = days;
+
+    final start = DateTime.tryParse('${draft['startDate']}');
+    if (start != null) {
+      _startDate = start;
+      _startController.text = _formatDate(start);
+    }
+    final end = DateTime.tryParse('${draft['endDate']}');
+    if (end != null) {
+      _endDate = end;
+      _endController.text = _formatDate(end);
+    }
+  }
+
+  // Puts what is written in the form into a simple map, so it can be saved as a draft.
+  Map<String, dynamic> _toDraft() => {
+    'name': _nameController.text,
+    'price': _priceController.text,
+    'link': _linkController.text,
+    'notes': _notesController.text,
+    'category': _category.name,
+    'type': _type.name,
+    'billing': _billing.name,
+    'reminderDays': _reminderDays,
+    'startDate': _startDate.toIso8601String(),
+    'endDate': _endDate.toIso8601String(),
+  };
+
+  // Tells the screen that the form changed, so it can save the draft.
+  void _notifyDraft() => widget.onDraftChanged?.call(_toDraft());
 
   // When a date field is tapped, opens a calendar to pick the date.
   Future<void> _pickDate({required bool isStart}) async {
@@ -115,6 +177,7 @@ class _SubscriptionFormState extends State<SubscriptionForm> {
         _endController.text = _formatDate(picked);
       }
     });
+    _notifyDraft();
   }
 
   // validators
@@ -152,7 +215,7 @@ class _SubscriptionFormState extends State<SubscriptionForm> {
   //  submit
 
   // When Save is pressed checks all fields and if there are no errors creates the card.
-  void _submit() {
+  Future<void> _submit() async {
     setState(() => _submitted = true);
     if (!_formKey.currentState!.validate()) return;
 
@@ -160,7 +223,7 @@ class _SubscriptionFormState extends State<SubscriptionForm> {
     final notes = _notesController.text.trim();
 
     final entry = Subscription(
-      id: widget.initial?.id ?? SampleData.newId(),
+      id: widget.initial?.id ?? _newId(),
       name: _nameController.text.trim(),
       type: _type,
       category: _category,
@@ -176,7 +239,13 @@ class _SubscriptionFormState extends State<SubscriptionForm> {
       logoUrl: widget.initial?.logoUrl,
     );
 
-    widget.onSubmit(entry);
+    // Locks the Save button until saving to Firestore is finished.
+    setState(() => _saving = true);
+    try {
+      await widget.onSubmit(entry);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   // UI
@@ -187,6 +256,8 @@ class _SubscriptionFormState extends State<SubscriptionForm> {
       autovalidateMode: _submitted
           ? AutovalidateMode.onUserInteraction
           : AutovalidateMode.disabled,
+      // Every time a text field changes, the draft is updated.
+      onChanged: _notifyDraft,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -201,7 +272,10 @@ class _SubscriptionFormState extends State<SubscriptionForm> {
                     label: category.label,
                     selected: _category == category,
                     selectedColor: category.color,
-                    onTap: () => setState(() => _category = category),
+                    onTap: () {
+                      setState(() => _category = category);
+                      _notifyDraft();
+                    },
                   ),
                 ),
                 if (category != SubscriptionCategory.values.last)
@@ -219,7 +293,10 @@ class _SubscriptionFormState extends State<SubscriptionForm> {
                     label: type.label,
                     selected: _type == type,
                     selectedColor: AppColors.textPrimary,
-                    onTap: () => setState(() => _type = type),
+                    onTap: () {
+                      setState(() => _type = type);
+                      _notifyDraft();
+                    },
                   ),
                 ),
                 if (type != EntryType.values.last)
@@ -229,36 +306,41 @@ class _SubscriptionFormState extends State<SubscriptionForm> {
           ),
           const SizedBox(height: AppSpacing.l),
           // Service name field (required).
+          // The keyboard's Next button goes to the next text field.
           AppTextField(
             label: 'Service name',
             hint: 'Enter a service name',
             controller: _nameController,
             validator: _validateName,
+            textInputAction: TextInputAction.next,
           ),
           const SizedBox(height: AppSpacing.m),
           // Start and end date fields. Tapping opens the calendar.
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: AppTextField(
-                  label: 'Start date',
-                  controller: _startController,
-                  readOnly: true,
-                  onTap: () => _pickDate(isStart: true),
+          // ExcludeFocus makes the Next button skip them, since you can't type in them.
+          ExcludeFocus(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: AppTextField(
+                    label: 'Start date',
+                    controller: _startController,
+                    readOnly: true,
+                    onTap: () => _pickDate(isStart: true),
+                  ),
                 ),
-              ),
-              const SizedBox(width: AppSpacing.m),
-              Expanded(
-                child: AppTextField(
-                  label: 'End date',
-                  controller: _endController,
-                  readOnly: true,
-                  onTap: () => _pickDate(isStart: false),
-                  validator: _validateEndDate,
+                const SizedBox(width: AppSpacing.m),
+                Expanded(
+                  child: AppTextField(
+                    label: 'End date',
+                    controller: _endController,
+                    readOnly: true,
+                    onTap: () => _pickDate(isStart: false),
+                    validator: _validateEndDate,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           const SizedBox(height: AppSpacing.m),
           // Price field and billing period (Monthly / Yearly).
@@ -273,27 +355,33 @@ class _SubscriptionFormState extends State<SubscriptionForm> {
                   keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
                   validator: _validatePrice,
+                  textInputAction: TextInputAction.next,
                 ),
               ),
               const SizedBox(width: AppSpacing.m),
               Expanded(
-                child: _LabeledField(
-                  label: 'Billing',
-                  child: DropdownButtonFormField<BillingPeriod>(
-                    initialValue: _billing,
-                    isExpanded: true,
-                    dropdownColor: AppColors.surface,
-                    style: AppTextStyles.body,
-                    items: [
-                      for (final period in BillingPeriod.values)
-                        DropdownMenuItem(
-                          value: period,
-                          child: Text(period.label),
-                        ),
-                    ],
-                    onChanged: (value) {
-                      if (value != null) setState(() => _billing = value);
-                    },
+                // Skipped by the Next button too, it is opened by tapping.
+                child: ExcludeFocus(
+                  child: _LabeledField(
+                    label: 'Billing',
+                    child: DropdownButtonFormField<BillingPeriod>(
+                      initialValue: _billing,
+                      isExpanded: true,
+                      dropdownColor: AppColors.surface,
+                      style: AppTextStyles.body,
+                      items: [
+                        for (final period in BillingPeriod.values)
+                          DropdownMenuItem(
+                            value: period,
+                            child: Text(period.label),
+                          ),
+                      ],
+                      onChanged: (value) {
+                        if (value == null) return;
+                        setState(() => _billing = value);
+                        _notifyDraft();
+                      },
+                    ),
                   ),
                 ),
               ),
@@ -305,25 +393,30 @@ class _SubscriptionFormState extends State<SubscriptionForm> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: _LabeledField(
-                  label: 'Remind me',
-                  child: DropdownButtonFormField<int>(
-                    initialValue: _reminderDays,
-                    isExpanded: true,
-                    dropdownColor: AppColors.surface,
-                    style: AppTextStyles.body,
-                    items: [
-                      for (final days in _reminderOptions)
-                        DropdownMenuItem(
-                          value: days,
-                          child: Text(
-                            '$days ${days == 1 ? 'day' : 'days'} before',
+                // Skipped by the Next button too, it is opened by tapping.
+                child: ExcludeFocus(
+                  child: _LabeledField(
+                    label: 'Remind me',
+                    child: DropdownButtonFormField<int>(
+                      initialValue: _reminderDays,
+                      isExpanded: true,
+                      dropdownColor: AppColors.surface,
+                      style: AppTextStyles.body,
+                      items: [
+                        for (final days in _reminderOptions)
+                          DropdownMenuItem(
+                            value: days,
+                            child: Text(
+                              '$days ${days == 1 ? 'day' : 'days'} before',
+                            ),
                           ),
-                        ),
-                    ],
-                    onChanged: (value) {
-                      if (value != null) setState(() => _reminderDays = value);
-                    },
+                      ],
+                      onChanged: (value) {
+                        if (value == null) return;
+                        setState(() => _reminderDays = value);
+                        _notifyDraft();
+                      },
+                    ),
                   ),
                 ),
               ),
@@ -335,20 +428,26 @@ class _SubscriptionFormState extends State<SubscriptionForm> {
                   controller: _linkController,
                   keyboardType: TextInputType.url,
                   validator: _validateLink,
+                  textInputAction: TextInputAction.next,
                 ),
               ),
             ],
           ),
           const SizedBox(height: AppSpacing.m),
-          // Optional notes.
+          // Optional notes. It is the last field, so the keyboard shows Done.
           AppTextField(
             label: 'Notes (optional)',
             hint: 'Add a note',
             controller: _notesController,
+            textInputAction: TextInputAction.done,
           ),
           const SizedBox(height: AppSpacing.xl),
           // Save button ("Save" in Add, "Save changes" in Edit).
-          AppButton(label: widget.submitLabel, onPressed: _submit),
+          // Shows "Saving..." and can't be pressed while saving.
+          AppButton(
+            label: _saving ? 'Saving...' : widget.submitLabel,
+            onPressed: _saving ? null : _submit,
+          ),
         ],
       ),
     );
