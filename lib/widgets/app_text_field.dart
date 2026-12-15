@@ -11,6 +11,7 @@ class AppTextField extends StatelessWidget {
     this.hint,
     this.validator,
     this.keyboardType,
+    this.textInputAction,
     this.obscureText = false,
     this.readOnly = false,
     this.onTap,
@@ -21,6 +22,8 @@ class AppTextField extends StatelessWidget {
   final String? hint;
   final String? Function(String?)? validator;
   final TextInputType? keyboardType;
+  // The action button on the keyboard, e.g. Next or Done. Optional.
+  final TextInputAction? textInputAction;
   final bool obscureText;
   final bool readOnly;
   final VoidCallback? onTap;
@@ -36,6 +39,7 @@ class AppTextField extends StatelessWidget {
           controller: controller,
           validator: validator,
           keyboardType: keyboardType,
+          textInputAction: textInputAction,
           obscureText: obscureText,
           readOnly: readOnly,
           onTap: onTap,
