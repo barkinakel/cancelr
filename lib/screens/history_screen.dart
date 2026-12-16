@@ -35,8 +35,24 @@ class HistoryScreen extends StatelessWidget {
 
     try {
       await provider.remove(entry.id);
-      messenger.showSnackBar(
-        SnackBar(content: Text('${entry.name} removed from history')),
+            messenger.showSnackBar(
+        SnackBar(
+          content: Text('${entry.name} removed from history'),
+          action: SnackBarAction(
+            label: 'Undo',
+            textColor: AppColors.errorBorder,
+            // Saves the same data again, so it comes back as cancelled.
+            onPressed: () async {
+              try {
+                await provider.add(entry);
+              } catch (_) {
+                messenger.showSnackBar(
+                  const SnackBar(content: Text('Could not undo. Try again.')),
+                );
+              }
+            },
+          ),
+        ),
       );
     } catch (_) {
       messenger.showSnackBar(
