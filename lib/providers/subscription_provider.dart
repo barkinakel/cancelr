@@ -56,7 +56,7 @@ class SubscriptionProvider extends ChangeNotifier {
   double get savedTotal {
     double total = 0;
     for (final s in cancelled) {
-    total += s.savedSoFar(); // cumulative, see Subscription.savedSoFar
+      total += s.savedSoFar(); // cumulative, see Subscription.savedSoFar
     }
     return total;
   }
