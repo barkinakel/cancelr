@@ -133,6 +133,32 @@ class Subscription {
   double get monthlyCost =>
       billingPeriod == BillingPeriod.yearly ? price / 12 : price;
 
+  // Money saved by cancelling, up to today. Every billing date from endDate on
+  // that has already passed is one charge avoided, so the total grows each
+  // month (or year). Cancelled before endDate: 0 until that date comes.
+  // Owner of this calculation: Onat.
+  double savedSoFar([DateTime? today]) {
+    if (status != EntryStatus.cancelled) return 0;
+    final now = today ?? DateTime.now();
+    final todayDate = DateTime(now.year, now.month, now.day);
+
+    var charges = 0;
+    while (!_billingDate(charges).isAfter(todayDate)) {
+      charges++;
+    }
+    return charges * price;
+  }
+
+  // The n-th billing date after endDate (n = 0 is endDate itself).
+  // Counted from endDate each time, so 31 Jan gives 28 Feb, then 31 Mar.
+  DateTime _billingDate(int n) {
+    final monthsPerPeriod = billingPeriod == BillingPeriod.yearly ? 12 : 1;
+    final first = DateTime(endDate.year, endDate.month + monthsPerPeriod * n, 1);
+    final lastDay = DateTime(first.year, first.month + 1, 0).day;
+    final day = endDate.day > lastDay ? lastDay : endDate.day;
+    return DateTime(first.year, first.month, day);
+  }
+
   Subscription copyWith({
     String? name,
     EntryType? type,
