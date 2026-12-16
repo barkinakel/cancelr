@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../data/user_settings.dart';
 import '../providers/auth_provider.dart';
+import '../routes/app_routes.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_text_styles.dart';
@@ -31,10 +32,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (!confirmed || !mounted) return;
     await context.read<AuthProvider>().signOut();
 
-    // AuthGate (the first route) now shows Login. Removing every other
-    // screen means the back button cannot open Home again.
+    // Open AuthGate again (it now shows Login) and remove every other
+    // screen, so the back button cannot open Home again. popUntil was not
+    // enough: the bottom bar can replace AuthGate with a plain Home route.
     if (!mounted) return;
-    Navigator.popUntil(context, (route) => route.isFirst);
+    Navigator.pushNamedAndRemoveUntil(context, AppRoutes.root, (_) => false);
   }
 
   Widget _reminderOption(int days) {
