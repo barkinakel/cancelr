@@ -45,7 +45,7 @@ lib/
   main.dart, app.dart   app entry point, theme and routes
   theme/                colors, text styles and spacing shared by all screens
   models/               Subscription model with fromMap / toMap for Firestore
-  services/             Firestore and Firebase Auth access
+  services/             Firestore and Firebase Auth access, drafts and reminders
   providers/            ChangeNotifier providers that hold app state
   data/                 sample entries for testing
   routes/               route names for every screen
@@ -73,3 +73,4 @@ assets/
 - Firebase Authentication and Cloud Firestore
 - Provider for state management
 - Shared Preferences for local settings
+- Flutter Local Notifications for reminders

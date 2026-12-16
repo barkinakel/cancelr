@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../data/sample_data.dart';
 import '../models/subscription.dart';
+import '../services/notification_service.dart';
 import '../services/subscription_service.dart';
 
 // Holds the signed-in user's list and keeps it in sync with Firestore.
@@ -16,6 +17,7 @@ class SubscriptionProvider extends ChangeNotifier {
   StreamSubscription<User?>? _authSub;
   StreamSubscription<List<Subscription>>? _dataSub;
   SubscriptionService? _service;
+  final _notifications = NotificationService();
 
   List<Subscription> _items = [];
   bool _isLoading = true;
@@ -68,6 +70,7 @@ class SubscriptionProvider extends ChangeNotifier {
       _service = null;
       _isLoading = false;
       notifyListeners();
+      syncReminders();
       return;
     }
 
@@ -81,6 +84,7 @@ class SubscriptionProvider extends ChangeNotifier {
         _isLoading = false;
         _error = null;
         notifyListeners();
+        syncReminders();
       },
       onError: (Object e) {
         _isLoading = false;
@@ -89,6 +93,9 @@ class SubscriptionProvider extends ChangeNotifier {
       },
     );
   }
+
+  // Also called by Settings when notifications are turned on or off.
+  Future<void> syncReminders() => _notifications.sync(upcoming);
 
   void retry() => _onUserChanged(FirebaseAuth.instance.currentUser);
 

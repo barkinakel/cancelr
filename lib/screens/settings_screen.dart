@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../data/user_settings.dart';
 import '../providers/auth_provider.dart';
+import '../providers/subscription_provider.dart';
 import '../routes/app_routes.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
@@ -109,6 +110,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       UserSettings.notificationsOn = value;
                     });
                     UserSettings.saveNotificationsOn(value);
+                    context.read<SubscriptionProvider>().syncReminders();
                   },
                 ),
               ],

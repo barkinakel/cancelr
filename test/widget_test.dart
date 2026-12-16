@@ -5,6 +5,7 @@ import 'package:cancelr/data/user_settings.dart';
 import 'package:cancelr/models/subscription.dart';
 import 'package:cancelr/screens/login_screen.dart';
 import 'package:cancelr/services/auth_service.dart';
+import 'package:cancelr/services/notification_service.dart';
 import 'package:cancelr/utils/validation_utils.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -97,5 +98,30 @@ void main() {
       price: 15,
     );
     expect(entry.daysLeft(today), 2);
+  });
+
+  test('reminder is set the chosen number of days before', () {
+    final entry = SampleData.byId('netflix')!.copyWith(
+      endDate: DateTime(2026, 12, 20),
+      reminderDaysBefore: 3,
+    );
+    DateTime? at(DateTime now) => NotificationService.reminderTime(entry, now);
+
+    expect(at(DateTime(2026, 12, 1)), DateTime(2026, 12, 17, 10));
+    // Too late for 3 days before: one day before, then the last day.
+    expect(at(DateTime(2026, 12, 18)), DateTime(2026, 12, 19, 10));
+    expect(at(DateTime(2026, 12, 19, 12)), DateTime(2026, 12, 20, 10));
+    expect(at(DateTime(2026, 12, 20, 12)), isNull);
+  });
+
+  test('reminder title shows the days left', () {
+    final entry =
+        SampleData.byId('netflix')!.copyWith(endDate: DateTime(2026, 12, 20));
+    String title(int day) =>
+        NotificationService.reminderTitle(entry, DateTime(2026, 12, day, 10));
+
+    expect(title(17), 'Netflix: 3 days left');
+    expect(title(19), 'Netflix: 1 day left');
+    expect(title(20), 'Netflix ends today');
   });
 }
