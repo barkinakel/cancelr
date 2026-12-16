@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
+import '../providers/auth_provider.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_text_styles.dart';
 import '../utils/validation_utils.dart';
@@ -8,7 +10,7 @@ import '../widgets/app_text_field.dart';
 import '../widgets/confirm_dialog.dart';
 
 // Owner: Boran
-// UI only in Step 2.2: no email is sent yet.
+// Sends a password reset email with Firebase.
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
 
@@ -19,6 +21,7 @@ class ForgotPasswordScreen extends StatefulWidget {
 class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
+  bool _isSubmitting = false;
 
   @override
   void dispose() {
@@ -28,6 +31,19 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
   Future<void> _sendLink() async {
     if (!_formKey.currentState!.validate()) {
+      return;
+    }
+
+    setState(() => _isSubmitting = true);
+    final error = await context
+        .read<AuthProvider>()
+        .sendPasswordReset(_emailController.text.trim());
+
+    if (!mounted) return;
+    setState(() => _isSubmitting = false);
+
+    if (error != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
       return;
     }
 
@@ -71,7 +87,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                   validator: ValidationUtils.validateEmail,
                 ),
                 const SizedBox(height: AppSpacing.xl),
-                AppButton(label: 'Send reset link', onPressed: _sendLink),
+                AppButton(
+                  label: _isSubmitting ? 'Sending...' : 'Send reset link',
+                  onPressed: _isSubmitting ? null : _sendLink,
+                ),
                 const SizedBox(height: AppSpacing.m),
                 Center(
                   child: AppButton(
