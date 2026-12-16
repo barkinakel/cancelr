@@ -50,22 +50,49 @@ class DetailScreen extends StatelessWidget {
     );
     // The screen may have closed while the dialog was open.
     if (!confirmed || !context.mounted) return;
-    _closeAndSave(context, () => provider.remove(entry.id), '${entry.name} deleted');
+        _closeAndSave(
+      context,
+      () => provider.remove(entry.id),
+      '${entry.name} deleted',
+      // Undo saves the same data again, so the entry comes back everywhere.
+      onUndo: () => provider.add(entry),
+    );
   }
 
   // Closes Detail right away, then waits for Firestore.
   // The lists change at once from Firestore's local copy; the message
   // shows when the server confirms, or an error message if the write fails.
-  Future<void> _closeAndSave(
+    Future<void> _closeAndSave(
     BuildContext context,
     Future<void> Function() save,
-    String doneMessage,
-  ) async {
+    String doneMessage, {
+    Future<void> Function()? onUndo,
+  }) async {
     final messenger = ScaffoldMessenger.of(context);
     Navigator.pop(context);
     try {
       await save();
-      messenger.showSnackBar(SnackBar(content: Text(doneMessage)));
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(doneMessage),
+          // Only deletes pass onUndo, so only they get the Undo button.
+          action: onUndo == null
+              ? null
+              : SnackBarAction(
+                  label: 'Undo',
+                  textColor: AppColors.errorBorder,
+                  onPressed: () async {
+                    try {
+                      await onUndo();
+                    } catch (_) {
+                      messenger.showSnackBar(
+                        const SnackBar(content: Text('Could not undo. Try again.')),
+                      );
+                    }
+                  },
+                ),
+        ),
+      );
     } catch (_) {
       messenger.showSnackBar(
         const SnackBar(
