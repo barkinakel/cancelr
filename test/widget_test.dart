@@ -140,4 +140,22 @@ void main() {
     expect(entry.savedSoFar(DateTime(2026, 12, 20)), 15);
     expect(entry.nextSavingDate(DateTime(2026, 12, 20)), DateTime(2027, 1, 20));
   });
+
+  test('passed date rolls over to the next billing date', () {
+    final entry = SampleData.byId('netflix')!.copyWith(
+      endDate: DateTime(2026, 1, 31),
+      billingPeriod: BillingPeriod.monthly,
+    );
+
+    expect(entry.rolledOver(DateTime(2026, 1, 31)).endDate, DateTime(2026, 1, 31));
+    // Several missed months are skipped at once.
+    expect(entry.rolledOver(DateTime(2026, 5, 10)).endDate, DateTime(2026, 5, 31));
+    // The original day comes back after a short month.
+    final february = entry.rolledOver(DateTime(2026, 2, 5));
+    expect(february.endDate, DateTime(2026, 2, 28));
+    expect(february.rolledOver(DateTime(2026, 3, 1)).endDate, DateTime(2026, 3, 31));
+
+    final yearly = entry.copyWith(billingPeriod: BillingPeriod.yearly);
+    expect(yearly.rolledOver(DateTime(2026, 2, 5)).endDate, DateTime(2027, 1, 31));
+  });
 }

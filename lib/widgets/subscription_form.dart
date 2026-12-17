@@ -237,6 +237,10 @@ class _SubscriptionFormState extends State<SubscriptionForm> {
       cancellationUrl: link.isEmpty ? null : link,
       notes: notes.isEmpty ? null : notes,
       logoUrl: widget.initial?.logoUrl,
+      // A new end date also sets a new billing day.
+      billingDay: _endDate == widget.initial?.endDate
+          ? widget.initial?.billingDay
+          : null,
     );
 
     // Locks the Save button until saving to Firestore is finished.

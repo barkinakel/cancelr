@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 
 import '../data/sample_data.dart';
 import '../models/subscription.dart';
@@ -12,9 +12,11 @@ import '../services/subscription_service.dart';
 class SubscriptionProvider extends ChangeNotifier {
   SubscriptionProvider() {
     _authSub = FirebaseAuth.instance.authStateChanges().listen(_onUserChanged);
+    _lifecycle = AppLifecycleListener(onResume: _rollOverKept);
   }
 
   StreamSubscription<User?>? _authSub;
+  late final AppLifecycleListener _lifecycle;
   StreamSubscription<List<Subscription>>? _dataSub;
   SubscriptionService? _service;
   final _notifications = NotificationService();
@@ -91,11 +93,13 @@ class SubscriptionProvider extends ChangeNotifier {
 
     _dataSub = _service!.watchAll().listen(
       (list) {
+        final isFirstLoad = _isLoading;
         _items = list;
         _isLoading = false;
         _error = null;
         notifyListeners();
         syncReminders();
+        if (isFirstLoad) _rollOverKept();
       },
       onError: (Object e) {
         _isLoading = false;
@@ -103,6 +107,19 @@ class SubscriptionProvider extends ChangeNotifier {
         notifyListeners();
       },
     );
+  }
+
+  // Runs when the list loads and when the app comes back to the front.
+  void _rollOverKept() {
+    final service = _service;
+    if (service == null) return;
+
+    for (final s in _items) {
+      if (s.status == EntryStatus.kept && s.daysLeft() < 0) {
+        // If it fails, it is tried again the next time the app opens.
+        service.moveEndDate(s.rolledOver()).catchError((_) {});
+      }
+    }
   }
 
   // Also called by Settings when notifications are turned on or off.
@@ -138,6 +155,7 @@ class SubscriptionProvider extends ChangeNotifier {
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _authSub?.cancel();
     _dataSub?.cancel();
     super.dispose();

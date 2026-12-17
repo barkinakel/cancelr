@@ -49,6 +49,7 @@ class Subscription {
     this.logoUrl,
     this.createdBy = '',
     this.createdAt,
+    this.billingDay,
   });
 
   // Missing or wrong fields fall back to safe defaults.
@@ -74,6 +75,7 @@ class Subscription {
       createdAt: map['createdAt'] is Timestamp
           ? (map['createdAt'] as Timestamp).toDate()
           : null,
+      billingDay: (map['billingDay'] as num?)?.toInt(),
     );
   }
 
@@ -93,6 +95,7 @@ class Subscription {
       'cancellationUrl': cancellationUrl,
       'notes': notes,
       'logoUrl': logoUrl,
+      'billingDay': billingDay,
     };
   }
 
@@ -115,6 +118,7 @@ class Subscription {
   final String? logoUrl;
   final String createdBy;
   final DateTime? createdAt;
+  final int? billingDay; // original day, so 31 Jan, 28 Feb, 31 Mar works
 
   int daysLeft([DateTime? today]) {
     final now = today ?? DateTime.now();
@@ -167,8 +171,24 @@ class Subscription {
     final monthsPerPeriod = billingPeriod == BillingPeriod.yearly ? 12 : 1;
     final first = DateTime(endDate.year, endDate.month + monthsPerPeriod * n, 1);
     final lastDay = DateTime(first.year, first.month + 1, 0).day;
-    final day = endDate.day > lastDay ? lastDay : endDate.day;
+    final wantedDay = billingDay ?? endDate.day;
+    final day = wantedDay > lastDay ? lastDay : wantedDay;
     return DateTime(first.year, first.month, day);
+  }
+
+  // Moves a passed endDate to the next billing date, today or later.
+  Subscription rolledOver([DateTime? today]) {
+    final now = today ?? DateTime.now();
+    final todayDate = DateTime(now.year, now.month, now.day);
+
+    var n = 0;
+    while (_billingDate(n).isBefore(todayDate)) {
+      n++;
+    }
+    return copyWith(
+      endDate: _billingDate(n),
+      billingDay: billingDay ?? endDate.day,
+    );
   }
 
   Subscription copyWith({
@@ -185,6 +205,7 @@ class Subscription {
     String? cancellationUrl,
     String? notes,
     String? logoUrl,
+    int? billingDay,
   }) {
     return Subscription(
       id: id,
@@ -203,6 +224,7 @@ class Subscription {
       logoUrl: logoUrl ?? this.logoUrl,
       createdBy: createdBy,
       createdAt: createdAt,
+      billingDay: billingDay ?? this.billingDay,
     );
   }
 }

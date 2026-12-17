@@ -33,10 +33,9 @@ class DetailScreen extends StatelessWidget {
   // to the next billing date.
   void _keep(BuildContext context, Subscription entry) {
     final provider = context.read<SubscriptionProvider>();
-    final kept = entry.copyWith(
+    final kept = entry.rolledOver().copyWith(
       status: EntryStatus.kept,
       type: EntryType.subscription,
-      endDate: _nextBillingDate(entry),
     );
     _closeAndSave(context, () => provider.update(kept), 'Keeping ${entry.name}');
   }
@@ -369,22 +368,4 @@ String _formatDate(DateTime date) {
     'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
   ];
   return '${date.day} ${months[date.month - 1]} ${date.year}';
-}
-
-DateTime _nextBillingDate(Subscription entry) {
-  final months = entry.billingPeriod == BillingPeriod.yearly ? 12 : 1;
-  final now = DateTime.now();
-  final today = DateTime(now.year, now.month, now.day);
-  var date = entry.endDate;
-  while (date.isBefore(today)) {
-    date = _addMonths(date, months);
-  }
-  return date;
-}
-
-DateTime _addMonths(DateTime date, int months) {
-  final target = DateTime(date.year, date.month + months, 1);
-  final lastDay = DateTime(target.year, target.month + 1, 0).day;
-  final day = date.day > lastDay ? lastDay : date.day;
-  return DateTime(target.year, target.month, day);
 }

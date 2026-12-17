@@ -38,6 +38,13 @@ class SubscriptionService {
     return _collection.doc(id).update({'status': status.name});
   }
 
+  Future<void> moveEndDate(Subscription entry) {
+    return _collection.doc(entry.id).update({
+      'endDate': Timestamp.fromDate(entry.endDate),
+      'billingDay': entry.billingDay,
+    });
+  }
+
   Future<void> delete(String id) {
     return _collection.doc(id).delete();
   }
