@@ -35,9 +35,10 @@ class HistoryScreen extends StatelessWidget {
 
     try {
       await provider.remove(entry.id);
-            messenger.showSnackBar(
+      messenger.showSnackBar(
         SnackBar(
           content: Text('${entry.name} removed from history'),
+          persist: false, // closes by itself even with the Undo button
           action: SnackBarAction(
             label: 'Undo',
             textColor: AppColors.errorBorder,

@@ -50,7 +50,7 @@ class DetailScreen extends StatelessWidget {
     );
     // The screen may have closed while the dialog was open.
     if (!confirmed || !context.mounted) return;
-        _closeAndSave(
+    _closeAndSave(
       context,
       () => provider.remove(entry.id),
       '${entry.name} deleted',
@@ -62,7 +62,7 @@ class DetailScreen extends StatelessWidget {
   // Closes Detail right away, then waits for Firestore.
   // The lists change at once from Firestore's local copy; the message
   // shows when the server confirms, or an error message if the write fails.
-    Future<void> _closeAndSave(
+  Future<void> _closeAndSave(
     BuildContext context,
     Future<void> Function() save,
     String doneMessage, {
@@ -75,6 +75,7 @@ class DetailScreen extends StatelessWidget {
       messenger.showSnackBar(
         SnackBar(
           content: Text(doneMessage),
+          persist: false, // closes by itself even with the Undo button
           // Only deletes pass onUndo, so only they get the Undo button.
           action: onUndo == null
               ? null
