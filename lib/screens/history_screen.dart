@@ -7,6 +7,7 @@ import '../routes/app_routes.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_text_styles.dart';
+import '../utils/date_utils.dart';
 import '../utils/money.dart';
 import '../widgets/app_button.dart';
 import '../widgets/confirm_dialog.dart';
@@ -104,6 +105,7 @@ class HistoryScreen extends StatelessWidget {
     }
 
     final cancelled = provider.cancelled; // newest first
+    final next = provider.nextSaving;
 
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.screenPadding),
@@ -114,6 +116,11 @@ class HistoryScreen extends StatelessWidget {
           'You saved ${formatMoney(provider.savedTotal)} by cancelling on time',
           style: AppTextStyles.label,
         ),
+        if (next != null)
+          Text(
+            'Next: ${next.priceLabel} on ${longDate(next.nextSavingDate())}',
+            style: AppTextStyles.label,
+          ),
         const SizedBox(height: AppSpacing.l),
         // Empty: nothing cancelled yet.
         if (cancelled.isEmpty)
@@ -148,6 +155,8 @@ class _HistoryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final saved = entry.savedSoFar();
+
     return Card(
       color: entry.category.color,
       clipBehavior: Clip.antiAlias, // keeps the tap ripple inside the rounded corners
@@ -172,7 +181,10 @@ class _HistoryCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                     Text(
-                      'Cancelled · saved ${formatMoney(entry.savedSoFar())} so far',
+                      // Nothing saved yet: show when the first saving comes.
+                      saved == 0
+                          ? "You'll save ${entry.priceLabel} on ${longDate(entry.nextSavingDate())}"
+                          : 'Cancelled · saved ${formatMoney(saved)} so far',
                       style: AppTextStyles.body.copyWith(color: AppColors.onCard),
                     ),
                   ],

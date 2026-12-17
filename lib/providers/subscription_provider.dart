@@ -61,6 +61,17 @@ class SubscriptionProvider extends ChangeNotifier {
     return total;
   }
 
+  // The cancelled entry with the closest saving, or null if there is none.
+  Subscription? get nextSaving {
+    Subscription? next;
+    for (final s in cancelled) {
+      if (next == null || s.nextSavingDate().isBefore(next.nextSavingDate())) {
+        next = s;
+      }
+    }
+    return next;
+  }
+
   void _onUserChanged(User? user) {
     _dataSub?.cancel();
     _items = [];

@@ -124,4 +124,20 @@ void main() {
     expect(title(19), 'Netflix: 1 day left');
     expect(title(20), 'Netflix ends today');
   });
+
+  test('cancelled entry shows savings so far and the next date', () {
+    final entry = SampleData.byId('netflix')!.copyWith(
+      status: EntryStatus.cancelled,
+      endDate: DateTime(2026, 12, 20),
+      price: 15,
+      billingPeriod: BillingPeriod.monthly,
+    );
+
+    // Just cancelled: nothing saved yet, but the first date is known.
+    expect(entry.savedSoFar(DateTime(2026, 12, 17)), 0);
+    expect(entry.nextSavingDate(DateTime(2026, 12, 17)), DateTime(2026, 12, 20));
+    // On the billing date the saving counts and the next one is a month later.
+    expect(entry.savedSoFar(DateTime(2026, 12, 20)), 15);
+    expect(entry.nextSavingDate(DateTime(2026, 12, 20)), DateTime(2027, 1, 20));
+  });
 }

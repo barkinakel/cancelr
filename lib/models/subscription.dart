@@ -149,6 +149,18 @@ class Subscription {
     return charges * price;
   }
 
+  // The next billing date the user will not pay, always after today.
+  DateTime nextSavingDate([DateTime? today]) {
+    final now = today ?? DateTime.now();
+    final todayDate = DateTime(now.year, now.month, now.day);
+
+    var n = 0;
+    while (!_billingDate(n).isAfter(todayDate)) {
+      n++;
+    }
+    return _billingDate(n);
+  }
+
   // The n-th billing date after endDate (n = 0 is endDate itself).
   // Counted from endDate each time, so 31 Jan gives 28 Feb, then 31 Mar.
   DateTime _billingDate(int n) {

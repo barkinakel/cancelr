@@ -7,6 +7,7 @@ import '../routes/app_routes.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_text_styles.dart';
+import '../utils/date_utils.dart';
 import '../utils/money.dart';
 import '../widgets/app_bottom_nav.dart';
 import '../widgets/app_button.dart';
@@ -91,6 +92,7 @@ class SummaryScreen extends StatelessWidget {
         const SizedBox(height: AppSpacing.l),
         _SavedCard(
           amount: provider.savedTotal,
+          next: provider.nextSaving,
           // No refresh needed when coming back: the provider updates this screen.
           onSeeHistory: () => Navigator.pushNamed(context, AppRoutes.history),
         ),
@@ -164,13 +166,20 @@ class _CategoryBand extends StatelessWidget {
 }
 
 class _SavedCard extends StatelessWidget {
-  const _SavedCard({required this.amount, required this.onSeeHistory});
+  const _SavedCard({
+    required this.amount,
+    required this.next,
+    required this.onSeeHistory,
+  });
 
   final double amount;
+  final Subscription? next;
   final VoidCallback onSeeHistory;
 
   @override
   Widget build(BuildContext context) {
+    final next = this.next;
+
     return Container(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.l, AppSpacing.s, AppSpacing.l, AppSpacing.s,
@@ -187,6 +196,11 @@ class _SavedCard extends StatelessWidget {
               children: [
                 const SizedBox(height: AppSpacing.s),
                 Text('Saved so far', style: AppTextStyles.title),
+                if (next != null)
+                  Text(
+                    'Next: ${next.priceLabel} on ${longDate(next.nextSavingDate())}',
+                    style: AppTextStyles.label,
+                  ),
                 AppButton(
                   label: 'See history',
                   style: AppButtonStyle.link,

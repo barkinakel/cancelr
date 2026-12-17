@@ -7,6 +7,7 @@ import '../routes/app_routes.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_text_styles.dart';
+import '../utils/date_utils.dart';
 import '../widgets/app_button.dart';
 import '../widgets/confirm_dialog.dart';
 import '../widgets/service_logo.dart';
@@ -23,7 +24,8 @@ class DetailScreen extends StatelessWidget {
     _closeAndSave(
       context,
       () => provider.markCancelled(entry.id),
-      '${entry.name} moved to History',
+      "${entry.name} cancelled. You'll save ${entry.priceLabel} on "
+      '${longDate(entry.nextSavingDate())}',
     );
   }
 
@@ -228,7 +230,9 @@ class _DetailHeader extends StatelessWidget {
                     ),
                     const SizedBox(height: AppSpacing.xs),
                     Text(
-                      "You'll pay ${entry.priceLabel} on ${_formatDate(entry.endDate)}",
+                      entry.status == EntryStatus.cancelled
+                          ? "You'll save ${entry.priceLabel} on ${longDate(entry.nextSavingDate())}"
+                          : "You'll pay ${entry.priceLabel} on ${_formatDate(entry.endDate)}",
                       style: AppTextStyles.body.copyWith(color: AppColors.onCard),
                     ),
                   ],
