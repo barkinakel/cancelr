@@ -171,7 +171,7 @@ class _HistoryCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                     Text(
-                      'Cancelled · ${entry.priceLabel}',
+                      'Cancelled · saved ${formatMoney(entry.savedSoFar())} so far',
                       style: AppTextStyles.body.copyWith(color: AppColors.onCard),
                     ),
                   ],
