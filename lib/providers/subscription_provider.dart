@@ -17,16 +17,19 @@ class SubscriptionProvider extends ChangeNotifier {
 
   StreamSubscription<User?>? _authSub;
   late final AppLifecycleListener _lifecycle;
-  StreamSubscription<List<Subscription>>? _dataSub;
+  StreamSubscription<SubscriptionList>? _dataSub;
   SubscriptionService? _service;
   final _notifications = NotificationService();
 
   List<Subscription> _items = [];
   bool _isLoading = true;
   String? _error;
+  bool _isOffline = false;
+  Timer? _offlineTimer;
 
   bool get isLoading => _isLoading;
   String? get error => _error;
+  bool get isOffline => _isOffline;
 
   List<Subscription> get upcoming {
     final list = _items.where((s) => s.status != EntryStatus.cancelled).toList();
@@ -78,6 +81,7 @@ class SubscriptionProvider extends ChangeNotifier {
     _dataSub?.cancel();
     _items = [];
     _error = null;
+    _setFromCache(false);
 
     if (user == null) {
       _service = null;
@@ -94,7 +98,8 @@ class SubscriptionProvider extends ChangeNotifier {
     _dataSub = _service!.watchAll().listen(
       (list) {
         final isFirstLoad = _isLoading;
-        _items = list;
+        _items = list.items;
+        _setFromCache(list.fromCache);
         _isLoading = false;
         _error = null;
         notifyListeners();
@@ -107,6 +112,20 @@ class SubscriptionProvider extends ChangeNotifier {
         notifyListeners();
       },
     );
+  }
+
+  // Waits a little, because every start shows the saved copy first.
+  void _setFromCache(bool fromCache) {
+    if (!fromCache) {
+      _offlineTimer?.cancel();
+      _offlineTimer = null;
+      _isOffline = false;
+      return;
+    }
+    _offlineTimer ??= Timer(const Duration(seconds: 3), () {
+      _isOffline = true;
+      notifyListeners();
+    });
   }
 
   // Runs when the list loads and when the app comes back to the front.
@@ -158,6 +177,7 @@ class SubscriptionProvider extends ChangeNotifier {
     _lifecycle.dispose();
     _authSub?.cancel();
     _dataSub?.cancel();
+    _offlineTimer?.cancel();
     super.dispose();
   }
 }

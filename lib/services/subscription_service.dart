@@ -2,6 +2,14 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../models/subscription.dart';
 
+// The list, and whether it came from the copy saved on the phone.
+class SubscriptionList {
+  const SubscriptionList(this.items, {required this.fromCache});
+
+  final List<Subscription> items;
+  final bool fromCache;
+}
+
 // Firestore access for one user's list: users/{uid}/subscriptions.
 class SubscriptionService {
   SubscriptionService(this.uid);
@@ -14,11 +22,18 @@ class SubscriptionService {
           .doc(uid)
           .collection('subscriptions');
 
-  Stream<List<Subscription>> watchAll() {
-    return _collection.orderBy('endDate').snapshots().map(
-          (snapshot) => snapshot.docs
-              .map((doc) => Subscription.fromMap(doc.id, doc.data()))
-              .toList(),
+  // Metadata changes tell us when the connection is lost or comes back.
+  Stream<SubscriptionList> watchAll() {
+    return _collection
+        .orderBy('endDate')
+        .snapshots(includeMetadataChanges: true)
+        .map(
+          (snapshot) => SubscriptionList(
+            snapshot.docs
+                .map((doc) => Subscription.fromMap(doc.id, doc.data()))
+                .toList(),
+            fromCache: snapshot.metadata.isFromCache,
+          ),
         );
   }
 

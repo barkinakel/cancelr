@@ -15,6 +15,7 @@ import '../widgets/band_card.dart';
 import '../widgets/category_filter_row.dart';
 import '../widgets/confirm_dialog.dart';
 import '../widgets/front_card.dart';
+import '../widgets/offline_banner.dart';
 
 // Owner: Barkın
 class HomeScreen extends StatefulWidget {
@@ -111,6 +112,7 @@ class _HomeScreenState extends State<HomeScreen> {
             _Header(
               onProfile: () => Navigator.pushNamed(context, AppRoutes.settings),
             ),
+            if (provider.isOffline) const OfflineBanner(),
             CategoryFilterRow(selected: _filter, onChanged: _setFilter),
             const SizedBox(height: AppSpacing.m),
             Expanded(child: _buildBody(provider, entries, openId)),
