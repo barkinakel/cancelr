@@ -61,9 +61,10 @@ class DetailScreen extends StatelessWidget {
     );
   }
 
-  // Closes Detail right away, then waits for Firestore.
-  // The lists change at once from Firestore's local copy; the message
-  // shows when the server confirms, or an error message if the write fails.
+    // Closes Detail right away, then saves.
+  // Online: the message shows when the server confirms, or an error if it fails.
+  // Offline: Firestore keeps the change on the phone, but the Future only
+  // finishes once the server confirms, so we don't wait for it (issue #18).
   Future<void> _closeAndSave(
     BuildContext context,
     Future<void> Function() save,
@@ -71,14 +72,17 @@ class DetailScreen extends StatelessWidget {
     Future<void> Function()? onUndo,
   }) async {
     final messenger = ScaffoldMessenger.of(context);
+    final offline = context.read<SubscriptionProvider>().isOffline;
     Navigator.pop(context);
-    try {
-      await save();
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(doneMessage),
+
+    const errorMessage = SnackBar(
+      content: Text('Could not save the change. Check your connection and try again.'),
+    );
+
+    // The same message both ways; only deletes pass onUndo, so only they get Undo.
+    SnackBar doneSnackBar(String text) => SnackBar(
+          content: Text(text),
           persist: false, // closes by itself even with the Undo button
-          // Only deletes pass onUndo, so only they get the Undo button.
           action: onUndo == null
               ? null
               : SnackBarAction(
@@ -94,14 +98,24 @@ class DetailScreen extends StatelessWidget {
                     }
                   },
                 ),
-        ),
-      );
-    } catch (_) {
+        );
+
+    if (offline) {
       messenger.showSnackBar(
-        const SnackBar(
-          content: Text('Could not save the change. Check your connection and try again.'),
-        ),
+        doneSnackBar("$doneMessage\nSaved on this phone. It will sync when you're back online."),
       );
+      // Still catch a real failure, for example a rule that refuses the write.
+      save().catchError((_) {
+        messenger.showSnackBar(errorMessage);
+      });
+      return;
+    }
+
+    try {
+      await save();
+      messenger.showSnackBar(doneSnackBar(doneMessage));
+    } catch (_) {
+      messenger.showSnackBar(errorMessage);
     }
   }
 
