@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -28,6 +30,10 @@ class FakeProvider extends ChangeNotifier implements SubscriptionProvider {
     isOffline = false;
     notifyListeners();
   }
+
+  // Never finishes, like a Firestore write without a connection.
+  @override
+  Future<void> remove(String id) => Completer<void>().future;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -86,5 +92,18 @@ void main() {
 
     expect(find.text('Figma'), findsOneWidget);
     expect(find.text('Netflix'), findsOneWidget);
+  });
+
+  testWidgets('deleting while offline shows a message', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await _openHome(tester, FakeProvider(isOffline: true));
+
+    await tester.tap(find.byTooltip('Remove').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pump(const Duration(seconds: 9));
+    await tester.pump();
+
+    expect(find.textContaining('Netflix will be deleted'), findsOneWidget);
   });
 }

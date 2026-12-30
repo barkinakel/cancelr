@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -71,8 +73,17 @@ class _HomeScreenState extends State<HomeScreen> {
     if (!ok) return;
 
     try {
-      await provider.remove(s.id);
+      await provider.remove(s.id).timeout(const Duration(seconds: 8));
       messenger.showSnackBar(SnackBar(content: Text('${s.name} deleted')));
+    } on TimeoutException {
+      // Firestore keeps the delete on the phone and sends it later.
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            "You're offline. ${s.name} will be deleted when you're back online.",
+          ),
+        ),
+      );
     } catch (_) {
       messenger.showSnackBar(
         const SnackBar(content: Text('Could not delete. Try again.')),
