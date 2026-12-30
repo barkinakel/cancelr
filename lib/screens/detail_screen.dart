@@ -10,6 +10,7 @@ import '../theme/app_text_styles.dart';
 import '../utils/date_utils.dart';
 import '../widgets/app_button.dart';
 import '../widgets/confirm_dialog.dart';
+import '../widgets/offline_banner.dart';
 import '../widgets/service_logo.dart';
 
 // Owner: Onat
@@ -149,6 +150,11 @@ class DetailScreen extends StatelessWidget {
               // No refresh needed after Edit: the provider updates this screen.
               onEdit: () => Navigator.pushNamed(context, AppRoutes.edit, arguments: id),
             ),
+                        // Offline: the entry shown is the copy saved on the phone.
+            if (provider.isOffline) ...[
+              const SizedBox(height: AppSpacing.m),
+              const OfflineBanner(),
+            ],
             Padding(
               padding: const EdgeInsets.all(AppSpacing.screenPadding),
               child: _DetailInfo(entry: entry),
