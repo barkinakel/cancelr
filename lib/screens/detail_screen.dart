@@ -38,7 +38,11 @@ class DetailScreen extends StatelessWidget {
       status: EntryStatus.kept,
       type: EntryType.subscription,
     );
-    _closeAndSave(context, () => provider.update(kept), 'Keeping ${entry.name}');
+    _closeAndSave(
+      context,
+      () => provider.update(kept),
+      'Keeping ${entry.name}',
+    );
   }
 
   Future<void> _delete(BuildContext context, Subscription entry) async {
@@ -61,7 +65,7 @@ class DetailScreen extends StatelessWidget {
     );
   }
 
-    // Closes Detail right away, then saves.
+  // Closes Detail right away, then saves.
   // Online: the message shows when the server confirms, or an error if it fails.
   // Offline: Firestore keeps the change on the phone, but the Future only
   // finishes once the server confirms, so we don't wait for it (issue #18).
@@ -76,33 +80,37 @@ class DetailScreen extends StatelessWidget {
     Navigator.pop(context);
 
     const errorMessage = SnackBar(
-      content: Text('Could not save the change. Check your connection and try again.'),
+      content: Text(
+        'Could not save the change. Check your connection and try again.',
+      ),
     );
 
     // The same message both ways; only deletes pass onUndo, so only they get Undo.
     SnackBar doneSnackBar(String text) => SnackBar(
-          content: Text(text),
-          persist: false, // closes by itself even with the Undo button
-          action: onUndo == null
-              ? null
-              : SnackBarAction(
-                  label: 'Undo',
-                  textColor: AppColors.errorBorder,
-                  onPressed: () async {
-                    try {
-                      await onUndo();
-                    } catch (_) {
-                      messenger.showSnackBar(
-                        const SnackBar(content: Text('Could not undo. Try again.')),
-                      );
-                    }
-                  },
-                ),
-        );
+      content: Text(text),
+      persist: false, // closes by itself even with the Undo button
+      action: onUndo == null
+          ? null
+          : SnackBarAction(
+              label: 'Undo',
+              textColor: AppColors.errorBorder,
+              onPressed: () async {
+                try {
+                  await onUndo();
+                } catch (_) {
+                  messenger.showSnackBar(
+                    const SnackBar(content: Text('Could not undo. Try again.')),
+                  );
+                }
+              },
+            ),
+    );
 
     if (offline) {
       messenger.showSnackBar(
-        doneSnackBar("$doneMessage\nSaved on this phone. It will sync when you're back online."),
+        doneSnackBar(
+          "$doneMessage\nSaved on this phone. It will sync when you're back online.",
+        ),
       );
       // Still catch a real failure, for example a rule that refuses the write.
       save().catchError((_) {
@@ -123,7 +131,7 @@ class DetailScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     // Home opens this screen with the entry's id as the argument.
     final id = ModalRoute.of(context)!.settings.arguments as String;
-        // watch: this screen rebuilds whenever the entry changes in Firestore.
+    // watch: this screen rebuilds whenever the entry changes in Firestore.
     final provider = context.watch<SubscriptionProvider>();
     // Loading: the list has not arrived from Firestore yet.
     if (provider.isLoading) {
@@ -162,9 +170,10 @@ class DetailScreen extends StatelessWidget {
               entry: entry,
               onBack: () => Navigator.pop(context),
               // No refresh needed after Edit: the provider updates this screen.
-              onEdit: () => Navigator.pushNamed(context, AppRoutes.edit, arguments: id),
+              onEdit: () =>
+                  Navigator.pushNamed(context, AppRoutes.edit, arguments: id),
             ),
-                        // Offline: the entry shown is the copy saved on the phone.
+            // Offline: the entry shown is the copy saved on the phone.
             if (provider.isOffline) ...[
               const SizedBox(height: AppSpacing.m),
               const OfflineBanner(),
@@ -196,7 +205,9 @@ class _DetailHeader extends StatelessWidget {
     final days = entry.daysLeft();
     final shownDays = days < 0 ? 0 : days;
     final dayWord = shownDays == 1 ? 'DAY' : 'DAYS';
-    final onCardBold = AppTextStyles.bodyStrong.copyWith(color: AppColors.onCard);
+    final onCardBold = AppTextStyles.bodyStrong.copyWith(
+      color: AppColors.onCard,
+    );
 
     return Container(
       decoration: BoxDecoration(
@@ -209,7 +220,10 @@ class _DetailHeader extends StatelessWidget {
         bottom: false,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(
-            AppSpacing.s, AppSpacing.s, AppSpacing.s, AppSpacing.xl,
+            AppSpacing.s,
+            AppSpacing.s,
+            AppSpacing.s,
+            AppSpacing.xl,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -235,7 +249,7 @@ class _DetailHeader extends StatelessWidget {
                   children: [
                     const SizedBox(height: AppSpacing.s),
                     ServiceLogo(name: entry.name, url: entry.logoUrl, size: 48),
-                    
+
                     FittedBox(
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerLeft,
@@ -252,7 +266,9 @@ class _DetailHeader extends StatelessWidget {
                       entry.status == EntryStatus.cancelled
                           ? "You'll save ${entry.priceLabel} on ${longDate(entry.nextSavingDate())}"
                           : "You'll pay ${entry.priceLabel} on ${_formatDate(entry.endDate)}",
-                      style: AppTextStyles.body.copyWith(color: AppColors.onCard),
+                      style: AppTextStyles.body.copyWith(
+                        color: AppColors.onCard,
+                      ),
                     ),
                   ],
                 ),
@@ -278,10 +294,19 @@ class _DetailInfo extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _InfoRow(label: 'Type', value: '${entry.type.label} · ${entry.category.label}'),
-        _InfoRow(label: 'Price', value: '${entry.priceLabel} · ${entry.billingPeriod.label}'),
+        _InfoRow(
+          label: 'Type',
+          value: '${entry.type.label} · ${entry.category.label}',
+        ),
+        _InfoRow(
+          label: 'Price',
+          value: '${entry.priceLabel} · ${entry.billingPeriod.label}',
+        ),
         _InfoRow(label: 'Started', value: _formatDate(entry.startDate)),
-        _InfoRow(label: 'Reminder', value: '${entry.reminderDaysBefore} days before'),
+        _InfoRow(
+          label: 'Reminder',
+          value: '${entry.reminderDaysBefore} days before',
+        ),
         if (notes != null && notes.isNotEmpty)
           _InfoRow(label: 'Notes', value: notes),
         if (url != null) ...[
@@ -290,9 +315,9 @@ class _DetailInfo extends StatelessWidget {
             child: AppButton(
               label: 'Go to cancellation page',
               style: AppButtonStyle.link,
-              onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(url)),
-              ),
+              onPressed: () =>
+                  ScaffoldMessenger.of(context)
+                      .showSnackBar(SnackBar(content: Text(url))),
             ),
           ),
         ],
@@ -317,7 +342,11 @@ class _InfoRow extends StatelessWidget {
           Text(label, style: AppTextStyles.label),
           const SizedBox(width: AppSpacing.l),
           Expanded(
-            child: Text(value, style: AppTextStyles.bodyStrong, textAlign: TextAlign.right),
+            child: Text(
+              value,
+              style: AppTextStyles.bodyStrong,
+              textAlign: TextAlign.right,
+            ),
           ),
         ],
       ),
@@ -344,8 +373,10 @@ class _DetailActions extends StatelessWidget {
       top: false,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(
-          AppSpacing.screenPadding, AppSpacing.s,
-          AppSpacing.screenPadding, AppSpacing.l,
+          AppSpacing.screenPadding,
+          AppSpacing.s,
+          AppSpacing.screenPadding,
+          AppSpacing.l,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -384,8 +415,18 @@ class _DetailActions extends StatelessWidget {
 
 String _formatDate(DateTime date) {
   const months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
   ];
   return '${date.day} ${months[date.month - 1]} ${date.year}';
 }
