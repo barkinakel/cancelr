@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -49,6 +50,7 @@ Subscription _entry(String id, String name, SubscriptionCategory category) {
     startDate: today,
     endDate: today.add(const Duration(days: 5)),
     price: 10,
+    logoUrl: 'https://example.com/$id.png',
   );
 }
 
@@ -105,5 +107,24 @@ void main() {
     await tester.pump();
 
     expect(find.textContaining('Netflix will be deleted'), findsOneWidget);
+  });
+
+  testWidgets('logos load again when the connection is back', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    var requests = 0;
+    debugNetworkImageHttpClientProvider = () {
+      requests++;
+      throw const SocketException('No connection');
+    };
+
+    final provider = FakeProvider(isOffline: true);
+    await _openHome(tester, provider);
+    expect(requests, 2);
+
+    provider.goOnline();
+    await tester.pumpAndSettle();
+    expect(requests, 4);
+
+    debugNetworkImageHttpClientProvider = null;
   });
 }

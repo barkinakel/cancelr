@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
+import '../providers/subscription_provider.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 
@@ -13,6 +15,9 @@ class ServiceLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isOffline = context.select<SubscriptionProvider, bool>(
+      (provider) => provider.isOffline,
+    );
     final fallback = Center(
       child: Text(
         name.isEmpty ? '?' : name[0].toUpperCase(),
@@ -35,6 +40,8 @@ class ServiceLogo extends StatelessWidget {
           ? fallback
           : Image.network(
               url!,
+              // A new key loads the logo again when the connection is back.
+              key: ValueKey(isOffline),
               fit: BoxFit.contain,
               errorBuilder: (context, error, stack) => fallback,
               loadingBuilder: (context, child, progress) =>
