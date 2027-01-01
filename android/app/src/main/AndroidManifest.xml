@@ -2,7 +2,7 @@
     <!-- Restores scheduled reminders after the phone restarts. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <application
-        android:label="cancelr"
+        android:label="Cancelr"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
