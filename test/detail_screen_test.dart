@@ -93,4 +93,28 @@ void main() {
     // No buttons for an entry that is gone.
     expect(find.text('I cancelled it'), findsNothing);
   });
+
+  testWidgets('Detail says the charge date passed for an undecided trial',
+      (tester) async {
+    final today = DateTime.now();
+    final ended = Subscription(
+      id: 'spotify',
+      name: 'Spotify',
+      type: EntryType.freeTrial,
+      category: SubscriptionCategory.entertainment,
+      startDate: today.subtract(const Duration(days: 30)),
+      endDate: today.subtract(const Duration(days: 2)),
+      price: 6,
+    );
+    await _openDetail(
+      tester,
+      FakeProvider(isOffline: false, entries: [ended]),
+      'spotify',
+    );
+
+    // Issue #20: no "0 days left" for a date that already passed.
+    expect(find.text('CHARGED? DECIDE'), findsOneWidget);
+    expect(find.textContaining('Did you cancel in time?'), findsOneWidget);
+    expect(find.textContaining('DAYS LEFT'), findsNothing);
+  });
 }
