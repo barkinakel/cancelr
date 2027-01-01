@@ -22,6 +22,9 @@ class AuthProvider extends ChangeNotifier {
   // Anonymous users from early Step 3 testing do not count as logged in.
   bool get isLoggedIn => _user != null && !_user!.isAnonymous;
 
+  // The signed-in user's id, used to keep each user's local data separate.
+  String? get uid => _user?.uid;
+
   String get displayName => _user?.displayName ?? '';
   String get email => _user?.email ?? '';
 
