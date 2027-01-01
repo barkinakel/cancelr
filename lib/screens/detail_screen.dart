@@ -205,6 +205,9 @@ class _DetailHeader extends StatelessWidget {
     final days = entry.daysLeft();
     final shownDays = days < 0 ? 0 : days;
     final dayWord = shownDays == 1 ? 'DAY' : 'DAYS';
+    // A trial whose date has passed may already have charged the user:
+    // say so instead of "0 days left" (issue #20).
+    final passed = days < 0 && entry.status != EntryStatus.cancelled;
     final onCardBold = AppTextStyles.bodyStrong.copyWith(
       color: AppColors.onCard,
     );
@@ -256,16 +259,20 @@ class _DetailHeader extends StatelessWidget {
                       child: Text('$shownDays', style: AppTextStyles.countdown),
                     ),
                     Text(
-                      '$dayWord LEFT ON ${entry.name.toUpperCase()}',
+                      passed
+                          ? 'CHARGED? DECIDE'
+                          : '$dayWord LEFT ON ${entry.name.toUpperCase()}',
                       style: AppTextStyles.displayLabel,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: AppSpacing.xs),
                     Text(
-                      entry.status == EntryStatus.cancelled
+                                            entry.status == EntryStatus.cancelled
                           ? "You'll save ${entry.priceLabel} on ${longDate(entry.nextSavingDate())}"
-                          : "You'll pay ${entry.priceLabel} on ${_formatDate(entry.endDate)}",
+                          : passed
+                              ? "The ${entry.priceLabel} charge was due on ${_formatDate(entry.endDate)}. Did you cancel in time?"
+                              : "You'll pay ${entry.priceLabel} on ${_formatDate(entry.endDate)}",
                       style: AppTextStyles.body.copyWith(
                         color: AppColors.onCard,
                       ),
