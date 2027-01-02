@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../models/subscription.dart';
+import '../providers/auth_provider.dart';
 import '../providers/subscription_provider.dart';
 import '../services/draft_service.dart';
 import '../theme/app_colors.dart';
@@ -20,7 +21,8 @@ class AddScreen extends StatefulWidget {
 }
 
 class _AddScreenState extends State<AddScreen> {
-  final _drafts = DraftService();
+  // Each user's draft is saved separately, using the signed-in user's id.
+  late final DraftService _drafts;
 
   // The unsaved draft from an earlier visit, loaded when the screen opens.
   Map<String, dynamic>? _draft;
@@ -33,6 +35,7 @@ class _AddScreenState extends State<AddScreen> {
   @override
   void initState() {
     super.initState();
+    _drafts = DraftService(context.read<AuthProvider>().uid);
     _loadDraft();
   }
 
